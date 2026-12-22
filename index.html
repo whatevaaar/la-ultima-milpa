@@ -2,106 +2,64 @@
 <html lang="es-MX">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>La última milpa · La deuda</title>
+<title>La última milpa · El patio</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#151218;color:#f6deaf;font:17px Georgia,serif}
-main{width:min(100%,1100px);margin:auto;padding:0 8px}
-header,footer,#pad,#status{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-header{padding:10px 0}
-h1{margin:0;font-weight:normal;font-size:clamp(20px,3vw,31px)}
-small{color:#dfad79;letter-spacing:2px}
-button{background:#302323;border:1px solid #ad805a;color:inherit;padding:8px 12px;font:inherit;min-height:44px;cursor:pointer;touch-action:none;user-select:none}
-button:hover,button[aria-pressed=true],button:active{background:#ecc58b;color:#21151c}
-#world{position:absolute;inset:0;background:#291e23 url(field.png) center/100% 100%;transform-origin:0 0}
-section{position:relative;aspect-ratio:16/9;border-block:3px double #dfa568;overflow:hidden}
-canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;touch-action:none}
-#speech{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#1b1015de;color:#fff1c7;max-width:94%;width:max-content;padding:9px 16px;text-align:center;font-size:clamp(15px,2vw,23px);pointer-events:none}
-#status{margin:8px 0;color:#ffd798}
-#help{margin:10px 0;line-height:1.6;color:#cab9a6;font-size:15px}
-#pad{display:none}
-#pad button{flex:auto}
-#restart{background:#ebc383;color:#21151c}
-
-@media(max-height:550px) and (orientation:portrait){main{font-size:14px}}
-#intro,#left,#right,#tools,#resume,#dial{display:none}
+body{margin:0;grid-template-columns:minmax(0,1fr);height:100dvh;display:grid;place-items:center;background:#181219;color:#ffe2ae;font:16px Georgia,serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+main{position:relative;width:min(100vw,200dvh);aspect-ratio:2;touch-action:none}
+#camera{width:100%;height:100%;overflow:hidden}canvas{width:100%;height:100%;display:block;cursor:crosshair}
+button{color:#331914;background:#f9dfac;border:3px double #301b18;padding:0;min-width:44px;min-height:44px;cursor:pointer;font: bold 14px Georgia;border-radius:50%;box-shadow:0 1px 5px #27130966;touch-action:none}
+button:active,button[aria-pressed=true]{background:#873d29;color:#ffeac0}
 [hidden]{display:none!important}
-@media(pointer:coarse),(any-pointer:coarse),(max-width:760px){
-body{background:radial-gradient(ellipse at 50% 68%,#322321,#171319 73%);overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-main{height:100dvh;max-width:100%;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr 1fr;grid-template-rows:46px auto 52px 52px 1fr 50px;grid-template-areas:"head head" "scene scene" "speech speech" "status status" "left right" "tools tools";gap:3px;touch-action:none}
-header{grid-area:head;padding:0 4px;flex-wrap:nowrap}
-h1{font-size:clamp(16px,5vw,24px)}
-small,footer,#help{display:none}
-button{font:600 14px system-ui;border-radius:10px;padding:6px 10px;min-width:44px;min-height:46px;box-shadow:inset 0 1px #ffe9ab25,0 2px #110f13;touch-action:none}
-button:hover{background:#302323;color:inherit}
-button:active,button[aria-pressed=true]{background:#ffc97f;color:#201721}
-#audio,#pause{border:0;box-shadow:none;background:none;color:#edd0a1;padding:3px;font-size:13px}
-#audio{margin-left:auto}
-section{grid-area:scene;width:100%;height:min(37dvh,80vw,calc(100dvh - 314px));aspect-ratio:auto;justify-self:center;align-self:center;border:0;box-shadow:0 0 0 1px #825638}
-#speech{grid-area:speech;position:static;transform:none;place-self:center;max-width:100%;font-size:clamp(14px,4vw,18px);line-height:1.15;padding:0 4px;background:none}
-#status{grid-area:status;display:grid;gap:2px;margin:0;text-align:center;justify-content:center;border-block:1px solid #91624270;font:600 14px system-ui}
-#prompt{font:14px Georgia,serif;color:#f4dfbf}
-#left,#right{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(5px,1vh,16px)}
-#left{grid-area:left}#right{grid-area:right}
-#stick,#aim{position:relative;width:clamp(82px,15dvh,148px);height:clamp(82px,15dvh,148px);border-radius:50%;background:radial-gradient(#392921 0 45%,#191318 47% 64%,#805632 65% 66%,#21191a 67%);border:1px solid #b88957;color:#f4c98a;padding:0;font:23px Georgia,serif}
-#stick span,#aim span{display:block;margin:auto;width:48%;aspect-ratio:1;align-content:center;border-radius:50%;border:1px solid #ac8057;background:#503629;box-shadow:0 2px 6px #090609}
-#aim[aria-pressed=true]{box-shadow:0 0 0 3px #ffbc62}
-#aim[aria-pressed=true] span{background:#a14a2a;color:white}
-.caption{font:600 13px system-ui;color:#edc890;text-align:center}
-#tools{grid-area:tools;display:flex;align-items:center;gap:8px;justify-content:center}
-#tools button{flex:1;max-width:220px}
-#tools #fire{background:#973927;border-color:#ea8058;color:#fff1cc}
-#tools #talk{background:#f3cc8e;color:#291922}
-#tools #resume{display:block}
-#intro{display:grid;position:fixed;inset:0;z-index:5;place-items:center;background:#130e15b8;overflow:auto;padding:10px}
-#intro article{margin:auto;width:min(95%,396px);border:4px double #a57344;background:#23191a;padding:clamp(12px,4vw,24px);box-shadow:0 16px 60px #0008}
-#intro h2{font-size:26px;margin:0 0 12px;color:#ffcf88}
-#intro p{font-size:16px;line-height:1.35;margin:10px 0}
-#intro button{width:100%;background:#f2c887;color:#20151a;margin-top:8px}
-#intro #again{background:transparent;color:#f2c887}
+#speech{position:absolute;left:max(1%,env(safe-area-inset-left));top:2%;width:45%;padding:5px 9px 5px 5px;background:#ffe4b0;color:#271911;border:4px double #3b2019;display:flex;gap:9px;align-items:center;box-shadow:2px 3px #30191350;pointer-events:none;font-size:clamp(14px,1.65vw,24px)}
+#face{width:20%;aspect-ratio:1;background:url(faces.png) 100% center/300% auto;flex:none;border-radius:50%;border:1px solid #422c1c}
+strong{display:block;text-transform:uppercase;font-size:.9em;letter-spacing:1px;border-bottom:1px solid;margin-bottom:3px}
+#pause{position:absolute;top:2%;right:max(2%,env(safe-area-inset-right));background:#22171bd4;color:#ffe7b4;border:1px solid #d8ae78;font-size:19px}
+#stick,#buttons{position:absolute;bottom:max(4%,env(safe-area-inset-bottom))}
+#stick{left:max(3%,env(safe-area-inset-left));width:clamp(84px,13vw,140px);aspect-ratio:1;border:2px solid #fff1cd99;background:#2a140e61;display:grid;place-items:center}
+#stick span{background:#f3cd8c;border:2px solid #543125;width:47%;aspect-ratio:1;border-radius:50%;box-shadow:0 2px 6px #21101170;display:grid;place-items:center;font-size:24px}
+#buttons{right:max(2%,env(safe-area-inset-right));display:flex;align-items:end;gap:clamp(5px,1vw,15px)}
+#buttons button{width:clamp(56px,9vw,106px);aspect-ratio:1;display:grid;place-content:center;justify-items:center;font-size:clamp(11px,1.35vw,17px)}
+svg{width:50%;height:auto;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+#buttons #aim{position:relative;background:#332021;color:#ffe2a7;outline:2px solid}
+#buttons #aim[aria-pressed=true]{background:#803120}
+#bullets{position:absolute;bottom:108%;font: bold 16px system-ui;letter-spacing:2px;color:#ffe09a;text-shadow:0 1px 3px black;background:#21131abc;border-radius:12px;padding:1px 6px;white-space:nowrap}
+#decline{display:block;border-radius:3px;min-height:44px;padding:4px 10px;margin-top:4px;background:#48241c;color:#fee1a4;pointer-events:auto}
+#status{position:absolute;left:50%;transform:translateX(-50%);bottom:3%;color:#ffebc7;background:#211419db;text-align:center;padding:5px 10px;max-width:32%;font-size:clamp(13px,1.45vw,20px);pointer-events:none}
+#menu{position:fixed;inset:0;background:#2111199e;display:grid;place-items:center;overflow:auto;padding:10px;z-index:3}
+article{width:min(100%,480px);background:#f1d7a2;color:#2b1916;padding:18px;border:5px double;text-align:center}
+h1,p{margin:0 0 12px}p{line-height:1.35}
+article button{padding:6px 14px;border-radius:3px;margin:2px}
+#start{background:#3e2019;color:#ffe5b7}
+#keys{margin-top:12px;font-size:14px}
+@media(pointer:coarse){#keys{display:none}}
+@media(orientation:portrait){
+ main{width:100vw;min-width:0;height:min(100dvh,760px);display:flex;align-items:center}
+ #camera{width:100%;height:min(45dvh,96vw);transform:translateY(-4vh);display:grid;place-items:center;background:#181219;grid-template-columns:minmax(0,1fr)}canvas{min-width:0;height:auto;aspect-ratio:2;transform-origin:0 50%}
+ #speech{width:calc(100% - 68px);top:4%;left:6px}
+ #pause{top:4%}
+ #status{bottom:27%;max-width:94%;width:max-content}
+ #stick,#buttons{bottom:max(7%,env(safe-area-inset-bottom))}
+ #buttons button{width:clamp(52px,16vw,84px)}
+ #stick{width:25vw}
 }
-@media(orientation:landscape) and (max-height:600px) and (min-width:480px){
-main{grid-template-columns:clamp(84px,15vw,144px) 1fr clamp(84px,15vw,144px);grid-template-rows:46px 1fr 48px;grid-template-areas:"head head head" "left scene right" "tools status toolsB";gap:2px}
-#left,#right{gap:7px;padding-top:20px}
-#stick,#aim{width:min(14vw,30dvh);height:min(14vw,30dvh)}
-section{height:auto;aspect-ratio:16/9;width:min(100%,calc((100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1.777));align-self:end}
-#speech{grid-area:scene;align-self:start;z-index:2;background:#1d1115e6;max-width:100%;font-size:15px;padding:4px 8px}
-#status{border:0;font-size:13px}
-#tools{display:contents}
-#tools button{grid-area:tools;width:100%;height:100%;padding:2px}
-#tools #talk,#tools #fire,#tools #resume,#tools #restart{grid-area:toolsB}
-#intro article{width:min(96%,620px);padding:10px 18px}
-#intro p{margin:5px 0}
-#intro h2{font-size:21px;margin:0 0 5px}
-#intro button{width:46%}
-}
+@media(max-height:360px) and (orientation:landscape){#speech{font-size:13px;width:51%}#status{left:43%;max-width:34%}}
 </style>
 <main>
-<header><h1>La última milpa</h1><small>I · LA DEUDA</small><button id="audio">Sonido · sí</button><button id="pause">Pausa</button></header>
-<section><div id="world">
-<canvas width="1296" height="729" aria-label="El patio de la milpa. Apunta con el mouse o arrastra el dedo."></canvas></div></section>
-<div id="speech" role="status">El camino está solo.</div>
-<div id="status"><span id="gun"></span><span id="prompt"></span></div>
-
-<div id="left"><button id="stick" aria-label="Desliza para caminar o correr"><span>↔</span></button><div class="caption">Mover</div></div>
-<div id="right"><button id="aim" aria-label="Encarar o bajar y apuntar"><span>◎</span></button><div class="caption" id="aimLabel">Encarar</div></div>
-<div id="tools">
-<button id="mechanism">Abrir</button><button id="breath" hidden>Contener aire</button>
-<button id="talk">Hablar</button><button id="fire" hidden>Disparar</button>
-<button id="resume" hidden>Otra vez</button>
+<div id="camera"><canvas width="2000" height="1000" aria-label="Patio de la milpa"></canvas></div>
+<div id="speech" role="status"><div id="face"></div><div><strong id="who"></strong><span id="line"></span><button id="decline" hidden>Negarme</button></div></div>
+<button id="pause" aria-label="Pausa">Ⅱ</button>
+<button id="stick" aria-label="Mover"><span>✥</span></button>
+<div id="buttons">
+<button id="talk"><svg viewBox="0 0 40 32"><path d="M5 22Q-5 3 20 3T34 23Q27 29 16 26L6 30Z"/><path d="M12 15h1m6 0h1m6 0h1"/></svg><span>Hablar</span></button>
+<button id="aim"><span id="bullets"></span><svg viewBox="0 0 40 32"><path d="M2 22L14 17L37 5M4 26L15 20L20 17L28 12M3 22L4 26M16 20Q21 24 22 17"/></svg><span id="aimText">Apuntar</span></button>
+<button id="low"><svg viewBox="0 0 40 32"><circle cx="24" cy="5" r="3"/><path d="M22 10L13 18L25 20L28 29H33M14 18L9 27H17M20 12L26 16H33"/></svg><span>Agacharse</span></button>
 </div>
-<div id="intro" hidden role="dialog" aria-labelledby="title"><article>
-<h2 id="title">La deuda</h2>
-<p><b>Izquierda ·</b> Desliza para caminar. Lleva el pulgar al borde para correr.</p>
-<p><b>Derecha ·</b> Toca el círculo para levantar o bajar el rifle. Arrastra arriba y abajo para apuntar.</p>
-<p><b>Rifle ·</b> Abre, carga y cierra con tres toques. Solo el botón rojo dispara.</p>
-<button id="start">Entrar al patio</button><button id="again" hidden>Reiniciar</button>
-</article></div>
-<footer>
-<div id="help">A / D · caminar &nbsp; Shift · correr &nbsp; E · hablar o entrar &nbsp; R · abrir / cerrar &nbsp; F · cargar<br>
-Mouse · orientar &nbsp; Clic derecho · encarar / bajar &nbsp; Espacio · contener el aire &nbsp; Clic izquierdo · disparar</div>
-<button id="restart">Otra vez</button>
-</footer>
+<div id="status"></div>
 </main>
-<script type="module" src="./scene.js"></script>
-</html>
+<div id="menu"><article><h1>La última milpa</h1>
+<p>El cobrador llegó al patio. Puedes hablar, rodear el muro o volver a la puerta turquesa.</p>
+<p>Muévete con el mando izquierdo. Arrastra el rifle para apuntar. Suéltalo para conservar la dirección. Toca Disparar para tirar. Agáchate tras el muro para cubrirte.</p>
+<p id="keys">WASD · caminar / Shift · correr / C · agacharte / E · hablar<br>Clic derecho · apuntar / izquierdo · disparar / R · recargar</p>
+<button id="start">Entrar al patio</button><button id="audio">Sonido · sí</button><button id="reset" hidden>Reiniciar</button></article></div>
+<script type="module" src="./scene.js"></script></html>

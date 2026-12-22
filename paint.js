@@ -7,12 +7,12 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function barrel(c,p){
   c.save()
   c.translate(0,-38)
-  c.rotate(p.open ? .5 : p.angle)
+  c.rotate(p.raised||p.flash ? Math.atan2(Math.sin(p.angle),Math.abs(Math.cos(p.angle))) : .86)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   rect(-4,-2,35,4,'#170f12')
   rect(12,-1.6,19,.75,'#aca499')
   rect(-4,-1,17,2.5,'#854124')
-  rect(5,-3,4,3,p.open?'#d89745':'#453b31')
+  rect(5,-3,4,3,p.reload?'#d89745':'#453b31')
   rect(29,-3,1,2,'#1d1620')
   rect(3,1,4,3,'#c57d45')
   rect(13,0,4,3,'#d88d50')
@@ -25,8 +25,9 @@ function barrel(c,p){
 function actor(c,p,img,time){
   if(!img.naturalWidth)return
   c.save()
-  c.translate(p.x,202)
-  c.scale(p.face,1)
+  c.translate(p.x,p.y)
+  const size=1.48+p.y/740
+  c.scale(Math.cos(p.angle)<0?-size:size,size*(p.low ? .65 : 1))
   c.fillStyle='#31192170'
   c.beginPath()
   c.ellipse(0,0,p.dead?30:14,2,0,0,Math.PI*2)
@@ -35,8 +36,8 @@ function actor(c,p,img,time){
     c.translate(20,-6)
     c.rotate(-Math.PI/2)
   }
-  const moving=!p.dead && Math.abs(p.velocity)>2
-  const phase=p.x/5
+  const moving=!p.dead && p.moving
+  const phase=p.stride/12
   const lift=moving?Math.abs(Math.sin(phase))*1.4:Math.sin(time*2)*.42
   if(moving){
     for(const side of [-1,1]){
@@ -49,25 +50,64 @@ function actor(c,p,img,time){
   }
   const part=moving ? .69 : 1
   c.drawImage(img,0,0,img.width,img.height*part,-21,-62+lift,42,62*part-lift)
-  if(p.wounded){
+  if(p.hurt){
     c.fillStyle='#802018'
     c.fillRect(-5,-20,9,5)
   }
   barrel(c,p)
   c.restore()
 }
+
+const yard=new Image()
+yard.src='yard.png'
+function foreground(c,p){
+  if(!yard.naturalWidth)return
+  const cover=p.x<535 && p.y<429-.329*p.x
+  const cart=p.x>781 && p.y<473-.22*p.x
+  if(!cover&&!cart)return
+  const path=cover?[[0,350],[35,332],[128,308],[164,321],[302,262],[377,228],[413,203],[448,218],[477,190],[520,194],[522,263],[0,433]]:
+    [[810,210],[910,177],[975,202],[971,306],[919,318],[822,290]]
+  c.save()
+  c.beginPath()
+  for(const [x,y] of path)c.lineTo(x,y)
+  c.closePath()
+  c.clip()
+  c.globalAlpha=.82
+  c.drawImage(yard,0,0,1000,500)
+  c.restore()
+}
 export function render(c,s){
+  c.setTransform(2,0,0,2,0,0)
+  c.clearRect(0,0,1000,500)
+  if(yard.naturalWidth)c.drawImage(yard,0,0,1000,500)
   const t=reduced.matches?0:s.time
-  c.setTransform(3,0,0,3,0,0)
-  c.clearRect(0,0,432,243)
-  if(!reduced.matches && (s.you.flash || s.him.flash))c.translate(0,-.8)
-  const halo=c.createRadialGradient(118,118,0,118,118,28)
-  halo.addColorStop(0,'rgba(255,195,50,'+(.31+.09*Math.sin(t*8))+')')
-  halo.addColorStop(1,'transparent')
-  c.fillStyle=halo
-  c.fillRect(90,90,56,56)
-  c.fillStyle='#ffd78eaa'
-  for(let i=0;i<23;i++)c.fillRect((t*8+i*57)%432,158+24*Math.cos(i+t),.7,.7)
-  actor(c,s.him,sprites[1],t)
-  actor(c,s.you,sprites[0],t)
+  const p=s.p
+  const speaker=s.who==='Tú'?p:s.who==='El cobrador'?s.v:null
+  for(const a of [p,s.v].sort((u,v)=>u.y-v.y)){
+    actor(c,a,sprites[a===p?0:1],t)
+    foreground(c,a)
+    if(a===speaker){
+      const y=a.y-(1.48+a.y/740)*(a.low?42:63)-7
+      c.beginPath()
+      c.moveTo(a.x,y)
+      c.lineTo(a.x-9,y-15)
+      c.lineTo(a.x+9,y-15)
+      c.closePath()
+      c.fillStyle='#ffdc95'
+      c.strokeStyle='#301a14'
+      c.lineWidth=2
+      c.fill()
+      c.stroke()
+    }
+  }
+  if(p.raised){
+    c.save()
+    c.translate(p.x,p.y-(1.48+p.y/740)*(p.low?25:38))
+    c.rotate(p.angle)
+    c.fillStyle='#fff4b4'
+    c.shadowBlur=3
+    c.shadowColor='black'
+    for(let d=74;d<151;d+=15)c.fillRect(d,-1,5,2)
+    c.restore()
+  }
 }

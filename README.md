@@ -1,13 +1,9 @@
-# La última milpa · v0.3 — La deuda
+# La última milpa · v0.4 · El patio
 
-Encuentro lateral en tiempo real para navegador. Abre el sitio desde la raíz o ejecuta npm run dev con Python 3. Node 22+ para npm test y node build.js (HTML autónomo).
+Prueba de un encuentro en vista oblicua. El campesino puede rodear el muro por la derecha, agacharse tras él, usar la carreta como cobertura, negociar, rechazar la deuda o atrancar la puerta. La campaña de tres días sigue fuera de esta prueba.
 
-Camina con A/D, corre con Shift y usa E para hablar de cerca o entrar por la puerta turquesa. Puedes retirarte por el borde izquierdo. El tiempo sigue mientras conversas. Escape pausa.
+- Móvil horizontal recomendado. Mando izquierdo para moverse y correr al borde. Tocar el rifle cambia la postura. Arrastrarlo fija la dirección y soltar conserva el ángulo. El botón de conversación pasa a disparar o recargar.
+- Escritorio. WASD y Shift para moverse, C para agacharse, E para hablar o entrar. Botón derecho para levantar o bajar el rifle, izquierdo para disparar y R para recargar. Apuntar o correr interrumpe la recarga.
+- Se empieza con un cartucho en el rifle y dos en reserva. Ambos personajes comparten las reglas de colisión y tiro. Los trazos de la mira muestran la dirección actual.
 
-El rifle empieza cerrado y vacío. R abre y cierra, F coloca un cartucho cuando está abierto. Clic derecho alterna la postura, el mouse orienta el cañón, espacio contiene el aire por un tiempo limitado y clic izquierdo intenta disparar. La posición del cañón determina el resultado. En pantalla táctil arrastra en la escena para apuntar y mantén los controles de movimiento. El sonido arranca al interactuar.
-
-Para probar en navegador con el servidor local activo instala Playwright 1.56.1 y Chromium y ejecuta node browser.cjs. El flujo comprueba mouse y táctil. El módulo duel.js contiene la simulación. La versión de tres días queda en el historial de v0.2 (c69ca22). Este prototipo se centra en un encuentro y se reinicia sin memoria entre partidas.
-
-## v0.3.1 · Móvil
-
-El encuentro arranca al tocar Entrar al patio. Desliza el mando izquierdo para caminar y amplía el gesto para correr. El derecho se toca para encarar o bajar, y se arrastra verticalmente para orientar el rifle. La carga manual avanza con Abrir, Cargar y Cerrar. Con el rifle levantado puedes mantener Contener aire y pulsar Disparar. En vertical la cámara sigue el encuentro. En horizontal los mandos flanquean la escena.
+Con Node 22+ usa npm test y node build.js para crear La-ultima-milpa-v0.4.html. Para servir la raíz estática ejecuta npm run dev con Python 3. Para las pruebas de navegador instala Playwright 1.56.1 y Chromium y ejecuta node browser.cjs con el servidor activo. SHOTS=1 genera capturas.

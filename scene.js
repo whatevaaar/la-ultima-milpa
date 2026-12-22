@@ -1,233 +1,196 @@
-import {encounter,action,step} from './duel.js'
+import {start,act,tick,shield,door} from './patio.js'
 import {render} from './paint.js'
 import {soundscape} from './audio.js'
-const get=q=>document.querySelector(q)
-const canvas=get('canvas')
+const el=q=>document.querySelector(q)
+const canvas=el('canvas')
 const ctx=canvas.getContext('2d')
-const held=new Set()
-const input={x:370,y:164,move:0,steady:false,run:false}
-let world=encounter()
-const mobile=matchMedia('(pointer:coarse),(any-pointer:coarse),(max-width:760px)')
-let paused=mobile.matches
-let started=!paused
-let direction=0
-let sprint=false
-let elevation=0
-let thumbAim=false
-let steady=false
-function layout(){
-  const speech=get('#speech')
-  if(mobile.matches)get('main').insertBefore(speech,get('#status'))
-  else get('section').append(speech)
-  get('#intro').hidden=!mobile.matches || !paused
-}
-layout()
-mobile.onchange=()=>{layout();pause(true)}
-get('#start').onclick=()=>{started=true;pause(false)}
-get('#again').onclick=get('#resume').onclick=()=>get('#restart').click()
-let audio
-let music
+const keys=new Set()
+const stick={x:0,y:0}
+const pointer={x:0,y:0}
+let s=start()
+let paused=true
 let enabled=true
+let audio,music
+let mouse=false
 let last=performance.now()
+function put(q,value){
+  const n=el(q)
+  if(n.textContent!==value)n.textContent=value
+}
 function wake(){
-  if(!enabled || paused || !window.AudioContext)return
+  if(!enabled||paused||!window.AudioContext)return
   if(!audio){
     audio=new AudioContext()
     music=soundscape(audio)
   }
   if(audio.state==='suspended')audio.resume()
 }
+function stopStick(){
+  stick.x=stick.y=0
+  el('#stick span').style.transform=''
+}
 function pause(value){
   paused=value
-  held.clear()
-  resetHands()
-  get('#intro').hidden=!mobile.matches || !value
-  get('#again').hidden=!started
-  get('#title').textContent=started?'En pausa':'La deuda'
-  get('#start').textContent=started?'Continuar':'Entrar al patio'
-  get('#pause').textContent=paused?'Continuar':'Pausa'
+  keys.clear()
+  stopStick()
+  el('#menu').hidden=!paused
+  el('#reset').hidden=false
+  put('#start','Continuar')
   if(paused)audio?.suspend()
   else wake()
 }
-get('#audio').onclick=()=>{
-  enabled=!enabled
-  if(enabled)wake()
-  else audio?.suspend()
-  get('#audio').textContent=enabled?'Sonido · sí':'Sonido · no'
-}
-get('#pause').onclick=()=>pause(!paused)
-get('#restart').onclick=()=>{
-  world=encounter()
-  elevation=0
-  thumbAim=false
-  input.x=370
-  input.y=164
+function restart(){
+  s=start()
+  mouse=false
   pause(false)
 }
-window.addEventListener('blur',()=>pause(true))
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)})
-const keys={KeyR:'cycle',KeyF:'load',KeyE:'talk'}
-window.addEventListener('keydown',e=>{
-  if(e.code==='Escape' && !e.repeat)pause(!paused)
-  if(paused || e.repeat)return
-  if(e.code==='Space')e.preventDefault()
-  wake()
-  held.add(e.code)
-  if(keys[e.code])action(world,keys[e.code])
-})
-window.addEventListener('keyup',e=>held.delete(e.code))
-function point(e){
-  thumbAim=false
-  const r=canvas.getBoundingClientRect()
-  input.x=432*(e.clientX-r.left)/r.width
-  input.y=243*(e.clientY-r.top)/r.height
+el('#start').onclick=()=>pause(false)
+el('#pause').onclick=()=>pause(true)
+el('#reset').onclick=restart
+el('#audio').onclick=()=>{
+  enabled=!enabled
+  put('#audio',enabled?'Sonido · sí':'Sonido · no')
+}
+window.addEventListener('blur',()=>{if(!paused)pause(true)})
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)pause(true)})
+const actions={KeyC:'crouch',KeyR:'reload',KeyE:'talk'}
+function command(k){
+  if(paused)return
+  if(s.end && k==='talk')return restart()
+  act(s,k)
+}
+window.onkeydown=e=>{
+  if(e.repeat)return
+  if(e.code==='Escape')return pause(!paused)
+  if(paused)return
+  keys.add(e.code)
+  if(actions[e.code])command(actions[e.code])
+}
+window.onkeyup=e=>keys.delete(e.code)
+function locate(e){
+  const box=canvas.getBoundingClientRect()
+  pointer.x=(e.clientX-box.left)*1000/box.width
+  pointer.y=(e.clientY-box.top)*500/box.height
+  mouse=true
 }
 canvas.oncontextmenu=e=>e.preventDefault()
-canvas.onpointermove=point
+canvas.onpointermove=e=>{if(e.pointerType==='mouse')locate(e)}
 canvas.onpointerdown=e=>{
   if(paused)return
-  wake()
-  point(e)
-  canvas.setPointerCapture(e.pointerId)
-  if(e.pointerType==='mouse')action(world,e.button===2?'aim':'fire')
+  locate(e)
+  if(e.pointerType==='mouse')command(e.button===2?'aim':'fire')
 }
-const hands=new Map()
-function resetHands(){
-  direction=0
-  sprint=false
-  steady=false
-  hands.clear()
-  for(const node of document.querySelectorAll('#stick span,#aim span'))node.style.transform=''
-}
-function control(id,start,move,end){
-  const b=get(id)
+function gesture(id,begin,move,finish){
+  const b=el(id)
+  let finger=null
   b.onpointerdown=e=>{
-    if(paused || world.ending || hands.has(b))return
-    wake()
-    b.setPointerCapture(e.pointerId)
-    hands.set(b,e.pointerId)
-    start(e)
+    if(paused||finger!==null)return
+    finger=e.pointerId
+    b.setPointerCapture(finger)
+    begin(e)
   }
-  b.onpointermove=e=>{if(hands.get(b)===e.pointerId)move(e)}
+  b.onpointermove=e=>{if(e.pointerId===finger&&!paused)move(e)}
   b.onpointerup=b.onpointercancel=b.onlostpointercapture=e=>{
-    if(hands.get(b)!==e.pointerId)return
-    hands.delete(b)
-    end(e.type==='pointerup')
+    if(finger!==e.pointerId)return
+    finger=null
+    finish(!paused&&e.type==='pointerup')
   }
 }
-const limit=v=>Math.min(1,Math.max(-1,v))
 function steer(e){
-  const r=get('#stick').getBoundingClientRect()
-  const x=limit(2*(e.clientX-r.left)/r.width-1)
-  direction=Math.abs(x)<.13?0:Math.sign(x)
-  sprint=Math.abs(x)>.74
-  get('#stick span').style.transform='translateX('+42*x+'%)'
+  const r=el('#stick').getBoundingClientRect()
+  const dx=2*(e.clientX-r.left)/r.width-1,dy=2*(e.clientY-r.top)/r.height-1
+  const m=Math.max(1,Math.hypot(dx,dy))
+  stick.x=dx/m
+  stick.y=dy/m
+  el('#stick span').style.transform='translate('+stick.x*49+'%,'+stick.y*49+'%)'
 }
-control('#stick',steer,steer,()=>{
-  direction=0
-  sprint=false
-  get('#stick span').style.transform=''
-})
+gesture('#stick',steer,steer,stopStick)
 let origin
-function elevate(e){
-  const delta=e.clientY-origin.y
-  if(Math.abs(delta)>4)origin.drag=true
-  if(!origin.drag)return
-  if(!world.you.raised && !world.you.open)action(world,'aim')
-  thumbAim=true
-  elevation=limit(origin.angle+delta*.008)
-  get('#aim span').style.transform='translateY('+limit(delta/44)*42+'%)'
-}
-control('#aim',e=>{
-  origin={y:e.clientY,angle:elevation,drag:false}
-  thumbAim=true
-},elevate,ok=>{
-  if(ok && !origin.drag)action(world,'aim')
-  get('#aim span').style.transform=''
+gesture('#aim',e=>{
+  origin={x:e.clientX,y:e.clientY,drag:false}
+},e=>{
+  const dx=e.clientX-origin.x,dy=e.clientY-origin.y
+  if(Math.hypot(dx,dy)<9)return
+  origin.drag=true
+  if(!s.p.raised)command('aim')
+  mouse=false
+  s.p.goal=Math.atan2(dy,dx)
+},ok=>{
+  if(ok&&!origin.drag)command('aim')
 })
-control('#breath',()=>{steady=true},()=>{},()=>{steady=false})
-function command(key){
-  if(paused || world.ending)return
-  wake()
-  action(world,key)
+function primary(){
+  if(s.end)return 'talk'
+  if(s.p.raised)return s.p.loaded?'fire':'reload'
+  return 'talk'
 }
-get('#mechanism').onclick=()=>{
-  const p=world.you
-  command(p.open && p.chamber==='empty' && p.spare?'load':'cycle')
+el('#talk').onclick=()=>command(primary())
+el('#decline').onclick=()=>command('decline')
+el('#low').onclick=()=>command('crouch')
+function info(){
+  const p=s.p
+  if(s.end)return 'Fin del encuentro'
+  if(s.until>s.time)return s.tip
+  if(!p.rounds)return 'Sin cartuchos'
+  if(p.reload)return 'Recargando…'
+  if(p.hurt)return 'Herido'
+  const cover=shield(p,s.v)
+  if(cover)return 'A cubierto · '+cover
+  if(s.stage==='fight')return 'Al descubierto'
+  if(door(p))return 'Puerta de la casa'
+  if(p.low)return 'Agachado'
+  return p.raised?'Rifle en alto':''
 }
-get('#talk').onclick=()=>command('talk')
-get('#fire').onclick=()=>command('fire')
-function syncPad(p){
-  const end=Boolean(world.ending)
-  get('#resume').hidden=!end
-  get('#mechanism').hidden=get('#talk').hidden=end||p.raised
-  get('#fire').hidden=get('#breath').hidden=end||!p.raised
-  get('#aim').setAttribute('aria-pressed',String(p.raised))
-  get('#breath').setAttribute('aria-pressed',String(steady))
-  update('#aimLabel',p.raised?'Bajar':'Encarar')
-  update('#talk',Math.abs(p.x-72)<17?'Entrar':'Hablar')
-  update('#mechanism',p.open?(p.chamber==='live'||!p.spare?'Cerrar':'Cargar'):'Abrir')
+function display(){
+  const p=s.p
+  el('#decline').hidden=s.stage!=='talk'||s.story!==2||p.raised
+  put('#who',s.who)
+  put('#line',s.line)
+  el('#face').hidden=!['Tú','El cobrador'].includes(s.who)
+  el('#face').style.backgroundPosition=s.who==='Tú'?'50% center':'100% center'
+  el('#aim').hidden=el('#low').hidden=Boolean(s.end)
+  el('#aim').setAttribute('aria-pressed',String(p.raised))
+  el('#low').setAttribute('aria-pressed',String(p.low))
+  put('#low span',p.low?'Levantarse':'Agacharse')
+  put('#aimText',p.raised?'Bajar':'Apuntar')
+  put('#talk span',s.end?'Otra vez':p.raised?(p.loaded?'Disparar':p.rounds?'Recargar':'Vacío'):door(p)?'Entrar':s.story===2?'Aceptar':'Hablar')
+  el('#talk').setAttribute('aria-pressed',String(p.raised))
+  put('#bullets','▮'.repeat(p.rounds)+'▯'.repeat(3-p.rounds))
+  const status=info()
+  put('#status',status)
+  el('#status').hidden=!status
 }
-function instruction(s){
-  if(s.ending)return 'La deuda · v0.3'
-  if(s.until>s.time)return s.hint
-  if(Math.abs(s.you.x-72)<17)return mobile.matches?'Entra para atrancar la puerta':'Puerta · E para entrar'
-  if(s.you.wounded)return 'Herido · caminas más lento'
-  if(s.you.raised)return s.you.breath?mobile.matches?'Desliza el círculo derecho para apuntar':'Apunta con el mouse':'Suelta el aire'
-  if(s.phase==='talk')return mobile.matches?'Toca Hablar para responder':'E para responder'
-  if(s.phase==='warning')return 'Baja el arma'
-  return 'Acércate al hombre o vuelve a la puerta'
-}
-function update(q,text){
-  const node=get(q)
-  if(node.textContent!==text)node.textContent=text
-}
-function camera(){
-  const layer=get('#world')
-  if(!mobile.matches || innerWidth>innerHeight){
-    if(layer.hasAttribute('style'))layer.removeAttribute('style')
+const vertical=matchMedia('(orientation:portrait)')
+function frameYard(){
+  if(!vertical.matches){
+    canvas.style.transform=''
     return
   }
-  const width=layer.parentElement.clientWidth
-  const height=layer.parentElement.clientHeight
-  const {you,him}=world
-  const scale=Math.min(1.52,Math.max(1,432/(him.x-you.x+48)))
-  const w=width*scale
-  const h=w*9/16
-  const left=Math.min(0,Math.max(width-w,width/2-(you.x+him.x)*w/864))
-  layer.style.width=w+'px'
-  layer.style.height=h+'px'
-  layer.style.top=(h<height?(height-h)/2:Math.max(height-h,Math.min(0,height*.67-h*.72)))+'px'
-  layer.style.left=left+'px'
+  const left=Math.min(s.p.x,s.v.x)
+  const right=Math.max(s.p.x,s.v.x)
+  const scale=Math.max(1,Math.min(1.84,1000/(right-left+150),2*el('#camera').clientHeight/canvas.clientWidth))
+  const shift=Math.max(1-scale,Math.min(0,.5-scale*(right+left)/2000))
+  canvas.style.transform='translateX('+shift*100+'%) scale('+scale+')'
 }
 function frame(now){
-  const dt=Math.min(.08,(now-last)/1000)
+  const dt=Math.min(.05,(now-last)/1000)
   last=now
   if(!paused){
-    input.move=direction || Number(held.has('KeyD'))-Number(held.has('KeyA'))
-    if(thumbAim){
-      input.x=world.you.x+130
-      input.y=164+130*Math.tan(elevation)
+    const p=s.p
+    const x=stick.x+Number(keys.has('KeyD'))-Number(keys.has('KeyA'))
+    const y=stick.y+Number(keys.has('KeyS'))-Number(keys.has('KeyW'))
+    if(mouse)p.goal=Math.atan2(pointer.y+70-p.y,pointer.x-p.x)
+    else if(!p.raised && Math.hypot(x,y)>.1)p.goal=Math.atan2(y,x)
+    tick(s,{x,y,run:keys.has('ShiftLeft')||Math.hypot(stick.x,stick.y)>.85},dt)
+    for(const k of s.sounds.splice(0))if(enabled)music?.cue(k)
+    if(enabled&&music){
+      const quiet=s.quiet>0||Boolean(s.end)
+      music.silence(quiet)
+      if(!quiet)music.frame(s.stage==='fight'?'aim':'day',p.moving||s.v.moving)
     }
-    input.run=sprint||held.has('ShiftLeft')||held.has('ShiftRight')
-    input.steady=steady||held.has('Space')
-    step(world,input,dt)
-    for(const k of world.sounds.splice(0))if(enabled)music?.cue(k)
-    const silent=world.quiet>0 || Boolean(world.ending)
-    if(enabled && music){
-      music.silence(silent)
-      if(!silent)music.frame(world.him.raised?'aim':'day',Math.abs(world.you.velocity)>4||Math.abs(world.him.velocity)>4)
-    }
-    render(ctx,world)
   }
-  const p=world.you
-  camera()
-  if(mobile.matches)syncPad(p)
-  const ammo={empty:'vacío',live:'cargado',spent:'casquillo'}
-  update('#gun',(p.open?'Abierto':'Cerrado')+' · '+ammo[p.chamber]+' · Reserva '+p.spare)
-  update('#speech',paused?'Pausa':world.ending||world.line)
-  update('#prompt',instruction(world))
+  frameYard()
+  render(ctx,s)
+  display()
   requestAnimationFrame(frame)
 }
-render(ctx,world)
 requestAnimationFrame(frame)
