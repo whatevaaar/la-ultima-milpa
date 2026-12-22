@@ -1,6 +1,11 @@
-import {readFileSync as read,writeFileSync as write} from 'node:fs'
-let html=read('index.html','utf8')
-const js=['patio','paint','audio','scene'].map(p=>read(p+'.js','utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')).join('\n')
-html=html.replace('src="./scene.js">',()=> '>'+js)
-for(const p of ['yard','faces','hero','visitor'])html=html.replace(p+'.png',()=> 'data:image/png;base64,'+read(p+'.png').toString('base64'))
-write('La-ultima-milpa-v0.4.html',html)
+import {build} from 'esbuild'
+import {copyFile} from 'node:fs/promises'
+
+await build({
+  entryPoints: ['umbral/patio.js'],
+  bundle: true,
+  format: 'esm',
+  minify: true,
+  outfile: 'dist/juego.js'
+})
+await copyFile('index.html','dist/index.html')

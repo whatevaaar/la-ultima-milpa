@@ -243,7 +243,7 @@ function finish(title, line) {
   voice.textContent = "";
   notice.textContent = "";
 }
-button.onclick = () => {
+function enter() {
   if (ended) return location.reload();
   audio ??= new AudioContext();
   audio.resume();
@@ -420,13 +420,14 @@ function recover() {
     location.reload();
   } else {
     menu.hidden = false;
-    button.textContent = "ERROR DE GRÁFICOS";
+    button.disabled = true; window.failed();
   }
 }
 renderer.onDeviceLost = recover;
 async function init() {
   await renderer.init();
   frame(performance.now());
+  button.onclick = enter;
   button.disabled = false;
   button.textContent = "ENTRAR";
   renderer.setAnimationLoop(frame);

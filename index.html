@@ -1,65 +1,112 @@
 <!doctype html>
-<html lang="es-MX">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>La última milpa · El patio</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;grid-template-columns:minmax(0,1fr);height:100dvh;display:grid;place-items:center;background:#181219;color:#ffe2ae;font:16px Georgia,serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-main{position:relative;width:min(100vw,200dvh);aspect-ratio:2;touch-action:none}
-#camera{width:100%;height:100%;overflow:hidden}canvas{width:100%;height:100%;display:block;cursor:crosshair}
-button{color:#331914;background:#f9dfac;border:3px double #301b18;padding:0;min-width:44px;min-height:44px;cursor:pointer;font: bold 14px Georgia,serif;border-radius:50%;box-shadow:0 1px 5px #27130966;touch-action:none}
-button:active,button[aria-pressed=true]{background:#873d29;color:#ffeac0}
-[hidden]{display:none!important}
-#speech{position:absolute;left:max(1%,env(safe-area-inset-left));top:2%;width:45%;padding:5px 9px 5px 5px;background:#ffe4b0;color:#271911;border:4px double #3b2019;display:flex;gap:9px;align-items:center;box-shadow:2px 3px #30191350;pointer-events:none;font-size:clamp(14px,1.65vw,24px)}
-#face{width:20%;aspect-ratio:1;background:url(faces.png) 100% center/300% auto;flex:none;border-radius:50%;border:1px solid #422c1c}
-strong{display:block;text-transform:uppercase;font-size:.9em;letter-spacing:1px;border-bottom:1px solid;margin-bottom:3px}
-#pause{position:absolute;top:2%;right:max(2%,env(safe-area-inset-right));background:#22171bd4;color:#ffe7b4;border:1px solid #d8ae78;font-size:19px}
-#stick,#buttons{position:absolute;bottom:max(4%,env(safe-area-inset-bottom))}
-#stick{left:max(3%,env(safe-area-inset-left));width:clamp(84px,13vw,140px);aspect-ratio:1;border:2px solid #fff1cd99;background:#2a140e61;display:grid;place-items:center}
-#stick span{background:#f3cd8c;border:2px solid #543125;width:47%;aspect-ratio:1;border-radius:50%;box-shadow:0 2px 6px #21101170;display:grid;place-items:center;font-size:24px}
-#buttons{right:max(2%,env(safe-area-inset-right));display:flex;align-items:end;gap:clamp(5px,1vw,15px)}
-#buttons button{width:clamp(56px,9vw,106px);aspect-ratio:1;display:grid;place-content:center;justify-items:center;font-size:clamp(11px,1.35vw,17px)}
-svg{width:50%;height:auto;stroke:currentColor;fill:none;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
-#buttons #aim{position:relative;background:#332021;color:#ffe2a7;outline:2px solid}
-#buttons #aim[aria-pressed=true]{background:#803120}
-#bullets{position:absolute;bottom:108%;font: bold 16px system-ui;letter-spacing:2px;color:#ffe09a;text-shadow:0 1px 3px black;background:#21131abc;border-radius:12px;padding:1px 6px;white-space:nowrap}
-#decline{display:block;border-radius:3px;min-height:44px;padding:4px 10px;margin-top:4px;background:#48241c;color:#fee1a4;pointer-events:auto}
-#status{position:absolute;left:50%;transform:translateX(-50%);bottom:3%;color:#ffebc7;background:#211419db;text-align:center;padding:5px 10px;max-width:32%;font-size:clamp(13px,1.45vw,20px);pointer-events:none}
-#menu{position:fixed;inset:0;background:#2111199e;display:grid;place-items:center;overflow:auto;padding:10px;z-index:3}
-article{width:min(100%,480px);background:#f1d7a2;color:#2b1916;padding:18px;border:5px double;text-align:center}
-h1,p{margin:0 0 12px}p{line-height:1.35}
-article button{padding:6px 14px;border-radius:3px;margin:2px}
-#start{background:#3e2019;color:#ffe5b7}
-#keys{margin-top:12px;font-size:14px}
-@media(pointer:coarse){#keys{display:none}}
-@media(orientation:portrait){
- main{width:100vw;min-width:0;height:min(100dvh,760px);display:flex;align-items:center}
- #camera{width:100%;height:min(45dvh,96vw);transform:translateY(-4vh);display:grid;place-items:center;background:#181219;grid-template-columns:minmax(0,1fr)}canvas{min-width:0;height:auto;aspect-ratio:2;transform-origin:0 50%}
- #speech{width:calc(100% - 68px);top:4%;left:6px}
- #pause{top:4%}
- #status{bottom:27%;max-width:94%;width:max-content}
- #stick,#buttons{bottom:max(7%,env(safe-area-inset-bottom))}
- #buttons button{width:clamp(52px,16vw,84px)}
- #stick{width:25vw}
-}
-@media(max-height:360px) and (orientation:landscape){#speech{font-size:13px;width:51%}#status{left:43%;max-width:34%}}
-</style>
-<main>
-<div id="camera"><canvas width="2000" height="1000" aria-label="Patio de la milpa"></canvas></div>
-<div id="speech" role="status"><div id="face"></div><div><strong id="who"></strong><span id="line"></span><button id="decline" hidden>Negarme</button></div></div>
-<button id="pause" aria-label="Pausa">Ⅱ</button>
-<button id="stick" aria-label="Mover"><span>✥</span></button>
-<div id="buttons">
-<button id="talk"><svg viewBox="0 0 40 32"><path d="M5 22Q-5 3 20 3T34 23Q27 29 16 26L6 30Z"/><path d="M12 15h1m6 0h1m6 0h1"/></svg><span>Hablar</span></button>
-<button id="aim"><span id="bullets"></span><svg viewBox="0 0 40 32"><path d="M2 22L14 17L37 5M4 26L15 20L20 17L28 12M3 22L4 26M16 20Q21 24 22 17"/></svg><span id="aimText">Apuntar</span></button>
-<button id="low"><svg viewBox="0 0 40 32"><circle cx="24" cy="5" r="3"/><path d="M22 10L13 18L25 20L28 29H33M14 18L9 27H17M20 12L26 16H33"/></svg><span>Agacharse</span></button>
-</div>
-<div id="status"></div>
-</main>
-<div id="menu"><article><h1>La última milpa</h1>
-<p>El cobrador llegó al patio. Puedes hablar, rodear el muro o volver a la puerta turquesa.</p>
-<p>Muévete con el mando izquierdo. Arrastra el rifle para apuntar. Suéltalo para conservar la dirección. Toca Disparar para tirar. Agáchate tras el muro para cubrirte.</p>
-<p id="keys">WASD · caminar / Shift · correr / C · agacharte / E · hablar<br>Clic derecho · apuntar / izquierdo · disparar / R · recargar</p>
-<button id="start">Entrar al patio</button><button id="audio">Sonido · sí</button><button id="reset" hidden>Reiniciar</button></article></div>
-<script type="module" src="./scene.js"></script></html>
+<html lang="es">
+  <meta charset="utf-8" /><title>La última milpa · El umbral</title>
+  <style>
+    body {
+      margin: 0;
+      background: #100e15;
+      color: #ffecc5;
+      font:
+        19px Georgia,
+        serif;
+      text-shadow: 0 2px 5px black;
+      overflow: hidden;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: -1;
+      image-rendering: pixelated;
+    }
+    main {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(90deg, #09080aeb, transparent 75%);
+      padding: 22vh 7vw;
+      line-height: 1.6;
+    }
+    h1 {
+      font: italic 7vw Georgia;
+      margin: 0.1em 0;
+    }
+    small,
+    button {
+      letter-spacing: 0.22em;
+      color: #efb361;
+      font: bold 14px monospace;
+    }
+    button {
+      background: #f6ce89;
+      color: #1f1411;
+      border: 0;
+      padding: 16px 26px;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    footer,
+    aside {
+      position: fixed;
+      bottom: 5%;
+      width: 100%;
+      text-align: center;
+    }
+    aside {
+      bottom: auto;
+      top: 6%;
+    }
+    span {
+      position: fixed;
+      bottom: 4%;
+      right: 3%;
+      font: 18px monospace;
+    }
+    i {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      margin: -2px;
+      width: 4px;
+      height: 4px;
+      background: ivory;
+      box-shadow: 0 0 2px black;
+      border-radius: 50%;
+    }
+  </style>
+  <body>
+    <aside></aside>
+    <footer></footer>
+    <span></span><i></i>
+    <main>
+      <small>LA ÚLTIMA MILPA　 /　 NOCHE I</small>
+      <h1>El umbral</h1>
+      <p>
+        Le diste tortillas a Jacinta. Ahora viene a avisarte.<br />Quedan dos
+        tiros. Puedes dejarles el costal.
+      </p>
+      <p>
+        WASD · Caminar　 Ratón · Mirar y disparar<br />R · Recargar　 → ↓ ↑ ·
+        Una bala　 Clic derecho · Cerrar<br />E · Entregar el maíz　 F · Apagar
+        o encender el quinqué
+      </p>
+      <button disabled>PREPARANDO EL PATIO</button>
+    </main>
+    <script>
+      const start = document.querySelector('button')
+      function failed() {
+        if (!start.disabled) return
+        start.textContent = 'REINTENTAR CON WEBGL2'
+        start.disabled = false
+        start.onclick = () => {
+          location.hash = 'webgl'
+          location.reload()
+        }
+      }
+      setTimeout(failed, 15000)
+    </script>
+    <script type="module" src="/juego.js" onerror="failed()"></script>
+  </body>
+</html>

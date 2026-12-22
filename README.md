@@ -1,9 +1,10 @@
-# La última milpa · v0.4 · El patio
+# La última milpa
 
-Prueba de un encuentro en vista oblicua. El campesino puede rodear el muro por la derecha, agacharse tras él, usar la carreta como cobertura, negociar, rechazar la deuda o atrancar la puerta. La campaña de tres días sigue fuera de esta prueba.
+Una sola escena de escritorio en primera persona. El umbral vive en la raíz.
+La etapa anterior de tres días queda en el historial de Git.
+Los controles proceden de SEIS (bb87878).
 
-- Móvil horizontal recomendado. Mando izquierdo para moverse y correr al borde. Tocar el rifle cambia la postura. Arrastrarlo fija la dirección y soltar conserva el ángulo. El botón de conversación pasa a disparar o recargar.
-- Escritorio. WASD y Shift para moverse, C para agacharse, E para hablar o entrar. Botón derecho para levantar o bajar el rifle, izquierdo para disparar y R para recargar. Apuntar o correr interrumpe la recarga.
-- Se empieza con un cartucho en el rifle y dos en reserva. Ambos personajes comparten las reglas de colisión y tiro. Los trazos de la mira muestran la dirección actual.
-
-Con Node 22+ usa npm test y node build.js para crear La-ultima-milpa-v0.4.html. Para servir la raíz estática ejecuta npm run dev con Python 3. Para las pruebas de navegador instala Playwright 1.56.1 y Chromium y ejecuta node browser.cjs con el servidor activo. SHOTS=1 genera capturas.
+Con Node 22 ejecuta `npm ci` y `npm run dev`. Abre http://127.0.0.1:5173/.
+Vercel publica únicamente dist/ tras `npm run build`. Three.js se empaqueta localmente.
+`npm test` cubre la recarga y la cobertura. CI también prueba el directorio publicado
+con Chromium, sin solicitudes a terceros y con un fallo de carga simulado.

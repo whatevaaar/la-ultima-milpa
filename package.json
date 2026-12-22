@@ -3,7 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test rules.test.js season.test.js tasks.test.js duel.test.js patio.test.js umbral.test.js",
-    "dev": "python3 -m http.server 5173 --bind 127.0.0.1"
+    "test": "node --test umbral.test.js",
+    "dev": "npm run build && python3 -m http.server 5173 --bind 127.0.0.1 --directory dist",
+    "build": "node build.js"
+  },
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "three": "0.180.0"
   }
 }
