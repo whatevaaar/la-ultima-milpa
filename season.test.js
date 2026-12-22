@@ -36,3 +36,10 @@ test('recorre todas las decisiones de cuatro semillas',()=>{
   }
   for(let i=0;i<4;i++) explore(season(i),0)
 })
+
+test('la señal protege reservas a costa de la siembra solo en redada',()=>{
+  const s={...season(2),day:2,stage:'listen',memory:[false,false],planted:true}
+  assert.equal(run(s,'warn hide').corn,2)
+  assert.equal(play(s,'warn').planted,false)
+  assert.equal(play({...s,day:1},'warn').planted,true)
+})

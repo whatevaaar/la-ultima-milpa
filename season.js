@@ -13,7 +13,7 @@ export function choices(s){
       ...(spend&&!s.fed?['eat']:[]),...(spend&&!s.planted?['plant']:[]),'visit']
     case 'visit': return spend?['give','deny']:['deny']
     case 'dusk': return [...(spend?['stash']:[]),'dark']
-    case 'listen': return ['listen']
+    case 'listen': return ['listen','warn']
     case 'raid': return ['hide','aim']
     case 'aim': return ['fire']
     case 'dawn': return ['next']
@@ -83,6 +83,12 @@ export function play(state,action,pulse){
     case 'dark':
       s.hidden=action==='stash'?1:0
       s.stage='listen'
+      break
+    case 'warn':
+      s.log.push('Alzaste el quinqué. Tu señal puso a los vecinos en guardia.')
+      if(s.raid===s.day) s.planted=false
+      s.hidden+=2
+      encounter(s)
       break
     case 'listen': encounter(s); break
     case 'aim': s.stage='aim'; break

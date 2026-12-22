@@ -1,3 +1,4 @@
+import {work} from './work.js'
 import {soundscape} from './audio.js'
 import {start,walk,tick,places} from './rules.js'
 import {season,choices,play,target,people} from './season.js'
@@ -8,7 +9,25 @@ const sound=el('#sound')
 let game=season(crypto.getRandomValues(new Uint16Array(1))[0])
 let state=start()
 let pulse=0
-let timer
+let tracked=false
+let elapsed=0
+let visibleSince=null
+function sampleClock(){
+  const now=performance.now()
+  if(visibleSince!==null)elapsed+=now-visibleSince
+  visibleSince=document.hidden?null:now
+}
+document.addEventListener('visibilitychange',()=>{
+  if(visibleSince!==null || elapsed>0)sampleClock()
+})
+function beginClock(){
+  if(visibleSince===null && !document.hidden)visibleSince=performance.now()
+}
+function duration(){
+  sampleClock()
+  const seconds=Math.floor(elapsed/1000)
+  return Math.floor(seconds/60)+' min '+seconds%60+' s'
+}
 let footing=''
 const stageNames={day:'La jornada',visit:'La visita',dusk:'Anochece',listen:'En la oscuridad',raid:'Redada',aim:'Una bala',dawn:'Amanece',lost:'La casa vacía',end:'Tres noches en pie'}
 const requests=['Mi muchacho lleva dos días con puro caldo. ¿Me apartas un costal?','Se me echó a perder la semilla. Si me prestas maíz, te devuelvo de mi cosecha.','Mis mulas no aguantan otra subida sin comer. ¿Tienes un costal para el camino?']
@@ -47,14 +66,38 @@ function button(label,id,callback){
   b.onclick=callback
   el('nav').append(b)
 }
+function effect(pan){
+  if(audio?.state!=='running')return
+  if(pan===null)music.cue('move')
+  else music.knock(pan)
+}
+function reveal(){
+  if(tracked)return
+  tracked=true
+  const raid=game.day===game.raid
+  const clue=raid?'Dos rastros paralelos. Los cascos se acercan.':'Huellas solitarias que se alejan hacia el río.'
+  el('p').textContent=clue+' Si das la señal, los vecinos pueden salvar dos costales más, pero en una redada los caballos pisotearán tu siembra.'
+  el('nav').replaceChildren()
+  button('Guardar silencio','listen',()=>act('listen'))
+  button('Dar la señal','warn',()=>act('warn'))
+}
+function begin(k){
+  beginClock()
+  if(k==='watch')work(k,game,reveal,effect)
+  else if(k==='plant'||k==='eat')work(k,game,()=>act(k),effect)
+  else act(k)
+}
 function act(k){
   if(audio?.state==='running') music.cue(k)
   game=play(game,k,pulse)
+  if(game.stage==='raid' && audio?.state==='running') music.cue('raid')
   state=walk(state,({eat:73,plant:321,visit:192,stash:126,hide:67,dark:215})[k]??state.target)
   footing=''
   paint()
 }
 function restart(seed){
+  elapsed=0
+  visibleSince=null
   state=start()
   game=season(seed)
   footing=''
@@ -69,7 +112,7 @@ function verse(s){
   return first+' '+last
 }
 function paint(){
-  clearTimeout(timer)
+  tracked=false
   const s=game
   const visit=s.stage==='visit'
   const night=['listen','raid','aim'].includes(s.stage)
@@ -77,7 +120,7 @@ function paint(){
   el('aside').hidden=!visit
   el('aside').style.backgroundPosition=(s.day-1)*50+'% 0'
   el('strong').textContent=people[s.day-1]
-  el('#seed').textContent='v0.1  ·  Semilla '+s.seed
+  el('#seed').textContent='v0.2  ·  Semilla '+s.seed
   el('#day').textContent='Día '+s.day+' / 3'
   el('#inventory').textContent='Maíz × '+s.corn+'   ·   '+(s.fed?'Tortillas listas':s.hunger?'Hambre alta':'Sin comer')+'   ·   '+(s.planted?'Sembrado':'Sin siembra')
   el('h2').textContent=visit?people[s.day-1]:stageNames[s.stage]
@@ -88,17 +131,19 @@ function paint(){
   el('#zone').style.width=2*target(s)+'%'
   el('nav').replaceChildren()
   if(s.stage==='listen'){
-    timer=setTimeout(()=>act('listen'),2300+s.seed%3*400)
+    button('Seguir las huellas','watch',()=>begin('watch'))
     return
   }
-  for(const k of choices(s)) button(labels[k],k,()=>act(k))
+  for(const k of choices(s)) button(labels[k],k,()=>begin(k))
   if(['end','lost'].includes(s.stage)){
+    el('p').textContent+=' Tiempo en pantalla · '+duration()
     button('Repetir semilla','repeat',()=>restart(s.seed))
     button('Nueva partida','new',()=>restart((s.seed+1)%65536))
   }
 }
 canvas.onpointerdown=e=>{
   if(game.stage!=='day')return
+  beginClock()
   const rect=canvas.getBoundingClientRect()
   const x=(e.clientX-rect.left)*432/rect.width
   const y=(e.clientY-rect.top)*243/rect.height
