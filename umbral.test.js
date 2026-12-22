@@ -38,3 +38,28 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
     assert.notEqual(advanceAttackCue(c, 0.8, visible, 1), "fire");
   assert.equal(advanceAttackCue(c, 0.3, true, 1), "fire");
 });
+import { season, act, settle } from "./umbral/game/harvest.js";
+test("Cinco mazorcas, tres días y una sola redada", () => {
+  const s = season();
+  for (let i = 0; i < 5; i++) assert.ok(act(s, "pick"));
+  assert.equal(act(s, "pick"), false);
+  for (let d = 1; d <= 3; d++) {
+    assert.ok(act(s, "eat"));
+    assert.equal(act(s, "eat"), false);
+    if (d === 1) assert.ok(act(s, "plant"));
+    if (d === 3) assert.ok(act(s, "give"));
+    assert.ok(act(s, "sleep"));
+    if (d < 3) assert.ok(act(s, "wake"));
+  }
+  assert.equal(s.phase, "raid");
+  assert.equal(s.grain, 0);
+  assert.match(settle(s), /Luz/);
+  assert.equal(s.seeds, 1);
+});
+test("Sin comer se pierde y no hay cosecha instantánea", () => {
+  const s = season();
+  for (const a of ["pick", "plant", "sleep", "wake", "sleep", "wake", "sleep"])
+    act(s, a);
+  assert.equal(s.phase, "lost");
+  assert.equal(s.field, 4);
+});

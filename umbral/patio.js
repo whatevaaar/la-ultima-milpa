@@ -1,3 +1,4 @@
+import { season, neighbors, act, settle } from "./game/harvest.js";
 import * as M from "three/webgpu";
 import { positionWorld, sin, float, color as rgb } from "three/tsl";
 import {
@@ -104,18 +105,7 @@ for (let j = 0; j < 6; j++)
   );
 for (const y of [0.36, 2.2]) wall(wood, -1.15, y, 1.12, 0.08, 0.14, 1.85);
 wall(wood, -1.88, 0.46, 2.47, 1.84, 0.92, 0.83);
-for (let j = 0; j < 5; j++)
-  shape(
-    world,
-    0xffd584,
-    -1.15,
-    0.94 + j * 0.019,
-    2.47,
-    0.18,
-    0.018,
-    0.18,
-    tube,
-  );
+const meal = shape(world, 0xffd584, -1.15, 0.94, 2.47, 0.18, 0.018, 0.18, tube);
 const lamp = new M.PointLight(0xff963e, 12, 7);
 lamp.position.set(-1.57, 1.29, 2.28);
 world.add(lamp);
@@ -141,21 +131,85 @@ for (let i = -7; i <= 7; i++)
     6,
     new M.ConeGeometry(1, 1, 6),
   );
-const corn = new M.InstancedMesh(cube, materials.get(adobe), 1200),
-  stem = new M.Object3D();
-for (let i = 0; i < 400; i++) {
-  const x = Math.random() * 32 - 16,
-    z = -10 - Math.random() * 9;
-  for (let k = -1; k <= 1; k++) {
-    stem.position.set(x + k * 0.18, 0.97, z);
-    stem.scale.set(k ? 0.11 : 0.04, k ? 0.85 : 2 + Math.random() * 0.5, 0.06);
-    stem.rotation.z = k * 0.68;
-    stem.rotation.y = i;
+for (const x of [-1.68, -1.46])
+  shape(world, iron, x, 1.22, 2.28, 0.016, 0.48, 0.02);
+shape(world, iron, -1.57, 0.99, 2.28, 0.12, 0.14, 0.12, tube);
+const ears = [],
+  plots = [];
+// Broken stalks never yield grain. Only the five amber ears can be picked.
+const stalks = new M.InstancedMesh(cube, materials.get(adobe), 105);
+const stem = new M.Object3D();
+world.add(stalks);
+for (let row = -10; row <= 10; row++) {
+  const x = row * 1.22;
+  shape(world, 0x633c29, x, 0.008, -14, 0.42, 0.03, 16);
+  for (let k = 0; k < 5; k++) {
+    const z = -7 - k * 2.7 + Math.sin(row + k);
+    const h = 0.1 + 0.29 * Math.abs(Math.sin(row * 17 + k));
+    stem.position.set(x, h / 2, z);
+    stem.scale.set(0.045, h, 0.04);
+    stem.rotation.z = Math.sin(k + row) * 0.67;
     stem.updateMatrix();
-    corn.setMatrixAt(3 * i + k + 1, stem.matrix);
+    stalks.setMatrixAt((row + 10) * 5 + k, stem.matrix);
   }
 }
-world.add(corn);
+for (let j = 0; j < 5; j++) {
+  const x = (j - 2) * 0.51,
+    z = -3.4 - Math.abs(x) * 0.42,
+    h = 1.28 + 0.2 * Math.cos(j * 3);
+  shape(world, 0x866136, x, h / 2, z, 0.038, h, 0.038);
+  for (const d of [-1, 1])
+    shape(
+      world,
+      0x997236,
+      x + d * 0.115,
+      h * 0.47,
+      z,
+      0.055,
+      0.37,
+      0.06,
+    ).rotation.z = d * 0.83;
+  const ear = shape(
+    world,
+    0xffb600,
+    x + 0.055,
+    h * 0.8,
+    z + 0.05,
+    0.073,
+    0.29,
+    0.073,
+    tube,
+  );
+  ear.rotation.z = -0.31;
+  ears.push(ear);
+  plots.push(
+    shape(
+      world,
+      0x40251b,
+      2.3 + j * 0.41,
+      0.055,
+      -2.42,
+      0.18,
+      0.12,
+      0.27,
+      tube,
+    ),
+  );
+}
+// Empty irrigation channel and weathered fence
+for (let i = -5; i <= 5; i++) {
+  const x = i * 2.6;
+  shape(world, wood, x, 0.59, -10, 0.1, 1.18, 0.11).rotation.z =
+    0.14 * Math.sin(i);
+  if (i !== 0)
+    shape(world, wood, x + 1.25, 0.73, -10, 2.65, 0.1, 0.07).rotation.z =
+      0.07 * Math.sin(i);
+}
+for (let j = 0; j < 3; j++)
+  shape(world, 0x4d3023, 3, 0.025, -2 + j * -0.45, 2.4, 0.048, 0.18);
+const hoe = group(world, 3, 0.02, -3);
+shape(hoe, wood, 0, 0.82, 0, 0.06, 1.64, 0.06).rotation.z = 0.18;
+shape(hoe, iron, 0.15, 0.12, 0, 0.35, 0.18, 0.12);
 const visitor = group(world, 0.25, 0, -8);
 for (const side of [-1, 1]) {
   shape(visitor, iron, side * 0.13, 0.42, 0, 0.2, 0.84, 0.24);
@@ -215,6 +269,143 @@ let active = false,
   phase = 0,
   angry = false,
   effort = 0;
+const state = season();
+const requests = [
+  "Me quedan dos bocas y una sola tortilla.",
+  "Ayer comieron mis hijos. Hoy les toca a mis viejos.",
+  "Los del camino ya vienen cobrando. ¿Me das una para el viaje?",
+];
+const thanks = [
+  "Vi un hombre en la cuesta. Si vuelve te aviso.",
+  "Te dejo mis dos cartuchos en la mesa.",
+  "Si vienen, yo respondo por ti.",
+];
+const colors = [0x95392c, 0x394d53, 0x69703a].map(
+  (color) => new M.MeshStandardMaterial({ color }),
+);
+const coat = visitor.children[4],
+  darkCoat = coat.material;
+const status = $("header");
+const neighbor = () => neighbors[state.day - 1];
+const gave = () => state.gifts.includes(state.day);
+function syncScene() {
+  const day = state.phase === "day",
+    raid = state.phase === "raid";
+  world.background.set(day ? 0xf4be79 : 0x233455);
+  world.fog.color.set(day ? 0xe9b475 : 0x243554);
+  light.color.set(day ? 0xffdc9c : 0xb9dfff);
+  light.intensity = day ? 3 : 2;
+  light.position.set(5, 6, day ? 5 : -8);
+  moon.visible = !day;
+  lamp.visible = flame.visible = !day;
+  hand.visible = pistol.visible = raid;
+  visitor.visible = day || raid;
+  visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
+  coat.material = day ? colors[state.day - 1] : darkCoat;
+  ears.forEach((ear, i) => (ear.visible = i < state.field));
+  plots.forEach((plot, i) => (plot.visible = i < state.seeds));
+  meal.visible = state.ate;
+  status.textContent =
+    "DÍA " +
+    state.day +
+    " / 3　 ·　 En mano " +
+    state.grain +
+    "　 ·　 Sembradas " +
+    state.seeds +
+    "　 ·　 " +
+    (state.ate ? "Ya comiste" : "Sin comer") +
+    "　 ·　 Ayunos " +
+    state.hunger;
+}
+function station() {
+  if (state.phase === "night") return ["wake", "E · Amanecer"];
+  if (pos.z > 0) {
+    if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
+      return [
+        "eat",
+        state.ate ? "Ya comiste hoy" : "E · Hacer tortillas y comer  −1",
+      ];
+    return ["", "Mesa a la izquierda · Sal al patio para recoger maíz"];
+  }
+  if (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
+    return [
+      "give",
+      gave()
+        ? neighbor() + " ya recibió su parte"
+        : "E · Compartir con " + neighbor() + "  −1",
+    ];
+  if (pos.x > 1.45 && Math.hypot(pos.x - 3, pos.z + 2.5) < 1.85)
+    return ["plant", "E · Sembrar junto al azadón  −1"];
+  if (Math.hypot(pos.x, pos.z + 3.4) < 2.05)
+    return [
+      "pick",
+      state.field
+        ? "E · Cortar una mazorca  ·  Quedan " + state.field
+        : "Sólo queda rastrojo",
+    ];
+  return [
+    "",
+    "Vecino a la izquierda · Milpa al centro · Siembra a la derecha al salir",
+  ];
+}
+function dayFrame() {
+  const [action, label] = station();
+  visitor.rotation.y = Math.atan2(
+    pos.x - visitor.position.x,
+    pos.z - visitor.position.z,
+  );
+  notice.textContent = label;
+  if (action === "wake") {
+    voice.textContent = gave()
+      ? neighbor().toUpperCase() + " — " + thanks[state.day - 1]
+      : [
+          "Al anochecer oíste a Jacinta cerrar su puerta.",
+          "Tomás pasó de largo. Se oían espuelas detrás.",
+        ][state.day - 1];
+  } else if (action === "give")
+    voice.textContent =
+      neighbor().toUpperCase() +
+      " — " +
+      (gave() ? thanks[state.day - 1] : requests[state.day - 1]);
+  else if (pos.z > 0)
+    voice.textContent =
+      "N · Cerrar el día" +
+      (state.ate
+        ? ""
+        : state.hunger === 2
+          ? " · Sin comer no sobrevivirás"
+          : " · Pasarás hambre");
+  else voice.textContent = "Vuelve a casa para comer y cerrar el día";
+  if (
+    ["plant", "give", "eat"].includes(action) &&
+    !state.grain &&
+    !(action === "eat" && state.ate) &&
+    !(action === "give" && gave())
+  )
+    notice.textContent = "No llevas maíz · " + state.field + " en la milpa";
+}
+function interact(code) {
+  const action =
+    code === "KeyN" && pos.z > 0
+      ? "sleep"
+      : code === "KeyE"
+        ? station()[0]
+        : "";
+  if (!act(state, action)) return;
+  sound(action === "pick" ? 265 : 150);
+  if (action === "give" && state.day === 2) gun.reserve += 2;
+  if (state.phase === "lost")
+    return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
+  if (action === "sleep" || action === "wake") {
+    pos.set(0, 1.58, 4.1);
+    player.pitch = -0.065;
+    player.yaw = 0;
+    time = 0;
+    if (state.phase === "raid") hp = state.hunger >= 2 ? 1 : 2;
+  }
+  syncScene();
+}
+syncScene();
 function sound(hz, duration = 0.12, power = 0.07) {
   const osc = audio.createOscillator(),
     gain = audio.createGain(),
@@ -239,7 +430,18 @@ function finish(title, line) {
   menu.hidden = false;
   $("h1").textContent = title;
   $("p").textContent = line;
-  button.textContent = "VOLVER A LA PUERTA";
+  $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
+  $("p:last-of-type").textContent =
+    (state.seeds
+      ? "Quedaron " + state.seeds + " sembradas."
+      : "No quedó semilla bajo tierra.") +
+    " " +
+    (state.gifts.length
+      ? "Compartiste con " +
+        state.gifts.map((n) => neighbors[n - 1]).join(", ") +
+        "."
+      : "Nadie recibió maíz.");
+  button.textContent = "VOLVER AL PRIMER DÍA";
   voice.textContent = "";
   notice.textContent = "";
 }
@@ -248,7 +450,7 @@ function enter() {
   audio ??= new AudioContext();
   audio.resume();
   document.body.requestPointerLock();
-};
+}
 document.onpointerlockchange = () => {
   active = !!document.pointerLockElement;
   keys.clear();
@@ -264,11 +466,12 @@ onkeyup = (e) => keys.delete(e.code);
 onkeydown = (e) => {
   if (!active || e.repeat) return;
   keys.add(e.code);
-  if (e.code === "KeyE" && !angry)
-    return finish(
-      "El costal",
-      "Se llevaron la semilla. Jacinta se quedó contigo hasta el alba.",
-    );
+  if (state.phase !== "raid") return interact(e.code);
+  if (e.code === "KeyE" && !angry) {
+    const line = settle(state);
+    if (line) finish("El camino", line);
+    return;
+  }
   if (e.code === "KeyF") flame.visible = lamp.visible = !lamp.visible;
   if (e.code === "KeyR")
     (isWeaponReady(gun) ? startReload : cancelReload)(gun, eventSound);
@@ -292,7 +495,7 @@ function aim() {
 }
 oncontextmenu = (e) => e.preventDefault();
 onmousedown = (e) => {
-  if (!active) return;
+  if (!active || state.phase !== "raid") return;
   if (e.button === 2) return cancelReload(gun, eventSound);
   if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
   aim();
@@ -333,7 +536,7 @@ function threat(dt) {
     dir = pos.clone().sub(v);
   dir.y = 0;
   visitor.rotation.y = Math.atan2(dir.x, dir.z);
-  const danger = angry || time > 7;
+  const danger = angry || time > (state.gifts.includes(1) ? 12 : 7);
   const origin = v.clone();
   origin.y = 1.55;
   ray.set(origin, dir.clone().normalize());
@@ -367,9 +570,9 @@ function threat(dt) {
     ? cue.active
       ? "HOMBRE DEL PATIO  —  ¡Última vez!"
       : ""
-    : time < 3
+    : time < 3 && state.gifts.includes(1)
       ? "JACINTA · Por la ventana  —  Viene por el maíz."
-      : "HOMBRE DEL PATIO  —  Déjeme el costal y me voy.";
+      : "HOMBRE DEL PATIO  —  Deme maíz y me voy.";
 }
 function animateGun() {
   const open = gun.cylOpen;
@@ -405,11 +608,24 @@ function frame(now) {
     updateReload(gun, dt, eventSound);
     kick *= Math.exp(-dt * T.RECOIL_RECOVER);
     side *= Math.exp(-dt * T.RECOIL_RECOVER);
-    threat(dt);
+    if (state.phase === "raid") threat(dt);
   }
   lamp.intensity = 11 + Math.sin(time * 13) * 0.62;
   aim();
-  animateGun();
+  if (!ended && active) {
+    if (state.phase === "raid") {
+      animateGun();
+      if (!angry && isWeaponReady(gun))
+        notice.textContent = state.gifts.includes(3)
+          ? "E · Llamar a Luz"
+          : "E · Entregar maíz";
+    } else dayFrame();
+  }
+  status.hidden = menu.hidden === false || state.phase === "raid";
+  $("span").hidden = $("i").hidden = state.phase !== "raid" || !active;
+  if (active && state.phase === "raid") $("i").hidden = !isWeaponReady(gun);
+  if (!active) voice.textContent = notice.textContent = "";
+
   renderer.render(world, camera);
 }
 function recover() {
@@ -420,7 +636,8 @@ function recover() {
     location.reload();
   } else {
     menu.hidden = false;
-    button.disabled = true; window.failed();
+    button.disabled = true;
+    window.failed();
   }
 }
 renderer.onDeviceLost = recover;

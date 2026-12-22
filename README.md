@@ -1,7 +1,6 @@
 # La última milpa
 
-Una sola escena de escritorio en primera persona. El umbral vive en la raíz.
-La etapa anterior de tres días queda en el historial de Git.
+Tres días en primera persona. Cinco mazorcas, tres vecinos y una redada. Usa E de cerca para recoger, cocinar, sembrar o compartir. N cierra el día en casa.
 Los controles proceden de SEIS (bb87878).
 
 Con Node 22 ejecuta `npm ci` y `npm run dev`. Abre http://127.0.0.1:5173/.

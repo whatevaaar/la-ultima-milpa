@@ -75,37 +75,72 @@
       box-shadow: 0 0 2px black;
       border-radius: 50%;
     }
+    header {
+      position: fixed;
+      top: 2%;
+      left: 50%;
+      transform: translateX(-50%);
+      white-space: nowrap;
+      font: 15px monospace;
+    }
+    header,
+    aside,
+    footer {
+      background: #130f0cc9;
+      padding: 8px 14px;
+      border-radius: 3px;
+      width: max-content;
+      max-width: 88vw;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+    aside {
+      top: 10%;
+      color: #ffd88f;
+    }
+    footer {
+      bottom: 10%;
+    }
+    aside:empty,
+    footer:empty {
+      display: none;
+    }
+    main {
+      padding: 14vh 6vw;
+      overflow: auto;
+    }
   </style>
   <body>
+    <header hidden></header>
     <aside></aside>
     <footer></footer>
     <span></span><i></i>
     <main>
-      <small>LA ÚLTIMA MILPA　 /　 NOCHE I</small>
-      <h1>El umbral</h1>
+      <small>TRES DÍAS　 /　 UNA CASA</small>
+      <h1>La última milpa</h1>
       <p>
-        Le diste tortillas a Jacinta. Ahora viene a avisarte.<br />Quedan dos
-        tiros. Puedes dejarles el costal.
+        Quedaron cinco mazorcas. El resto se secó.<br />Come, comparte o deja
+        semilla para las lluvias.
       </p>
       <p>
-        WASD · Caminar　 Ratón · Mirar y disparar<br />R · Recargar　 → ↓ ↑ ·
-        Una bala　 Clic derecho · Cerrar<br />E · Entregar el maíz　 F · Apagar
-        o encender el quinqué
+        WASD · Caminar　 Ratón · Mirar　 E · Usar de cerca　 N · Anochecer en
+        casa<br />
+        Redada · Clic para disparar　 R · Tambor　 → ↓ ↑ · Cargar　 F · Quinqué
       </p>
       <button disabled>PREPARANDO EL PATIO</button>
     </main>
     <script>
-      const start = document.querySelector('button')
+      const start = document.querySelector("button");
       function failed() {
-        if (!start.disabled) return
-        start.textContent = 'REINTENTAR CON WEBGL2'
-        start.disabled = false
+        if (!start.disabled) return;
+        start.textContent = "REINTENTAR CON WEBGL2";
+        start.disabled = false;
         start.onclick = () => {
-          location.hash = 'webgl'
-          location.reload()
-        }
+          location.hash = "webgl";
+          location.reload();
+        };
       }
-      setTimeout(failed, 15000)
+      setTimeout(failed, 15000);
     </script>
     <script type="module" src="/juego.js" onerror="failed()"></script>
   </body>
