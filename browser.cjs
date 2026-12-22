@@ -13,6 +13,10 @@ async function test(){
       const press=id=>page.locator('#'+id)[click]()
       await page.locator('canvas')[click]({position:{x:35,y:65}})
       await press('sound')
+      await page.getByText('Sonido · sí').waitFor()
+      await press('sound')
+      await page.getByText('Sonido · no').waitFor()
+      await press('sound')
       const seed=await page.locator('#seed').innerText()
       let raids=0
       for(let i=1;i<=3;i++){

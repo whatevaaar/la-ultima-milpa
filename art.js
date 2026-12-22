@@ -8,35 +8,50 @@ function brush(ctx) {
 
 const hero=new Image()
 hero.src='hero.png'
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 function farmer(ctx,b,s,t){
   if(!hero.naturalWidth)return
-  const stride=s.x===s.target?0:Math.round(4*Math.sin(t*15))
+  const moving=s.x!==s.target
+  const phase=t*13.6
+  const lift=moving?Math.abs(Math.sin(phase))*2:Math.sin(t*2)*.65
   ctx.save()
   ctx.translate(Math.round(s.x),202)
   ctx.scale(s.facing,1)
-  b(-16,0,32,2,'#371e2788')
-  if(stride){
-    for(const x of [stride-4,4-stride]){
-      b(x-3,-16,7,16,ink)
-      b(x-2,-15,5,12,'#ffdc9f')
-      b(x,-2,6,3,ink)
+  b(-15,0,31,2,'#371e2788')
+  if(moving){
+    // Two planted feet, alternating swing and contact, pivot at the hip.
+    for(const side of [-1,1]){
+      ctx.save()
+      ctx.translate(side*2,-20+lift)
+      ctx.rotate(side*.42*Math.sin(phase))
+      ctx.drawImage(hero,hero.width*.32,hero.height*.67,hero.width*.36,hero.height*.33,-7,0,15,20)
+      ctx.restore()
     }
   }
-  const fraction=stride?.75:1
-  ctx.drawImage(hero,0,0,hero.width,hero.height*fraction,-21,-62+Math.round(Math.abs(stride)/3),42,62*fraction)
+  const fraction=moving ? .69 : 1
+  ctx.drawImage(hero,0,0,hero.width,hero.height*fraction,-21,-62+lift,42,62*fraction-lift)
   ctx.restore()
 }
-function riders(b){
-  for(const x of [214,230]){
-    b(x,138,14,6,'#0b0e1d')
-    b(x-2,135,5,5,ink)
-    for(const leg of [1,4,10,12]) b(x+leg,144,1,6,'#0b0e1d')
-    b(x+5,131,5,8,'#0b0e1d')
-    b(x+6,127,3,4,ink)
-    b(x+3,128,9,1,ink)
+let arrival
+function riders(b,t){
+  arrival??=t
+  const progress=Math.min(1,(t-arrival)/3)
+  for(const n of [0,1]){
+    const x=273+n*20-progress*63
+    const y=130+progress*10+Math.sin(t*9+n)
+    b(x,y,15,6,'#090d19')
+    b(x-3,y-4,6,7,ink)
+    for(const leg of [1,4,10,12]){
+      const dx=Math.sin(t*10+leg)*2*(1-progress)
+      b(x+leg+dx,y+6,2,6,'#0b0e1d')
+    }
+    b(x+5,y-8,5,9,'#0b0e1d')
+    b(x+6,y-12,3,4,ink)
+    b(x+3,y-10,9,1,ink)
   }
 }
 export function draw(canvas,s,t,game){
+  if(reduced.matches)t=0
   const ctx=canvas.getContext('2d')
   ctx.clearRect(0,0,432,243)
   const b=brush(ctx)
@@ -55,6 +70,11 @@ export function draw(canvas,s,t,game){
     b(268+i*12,183,2,5,'#748639')
     b(265+i*12,182,4,2,'#a9c84d')
   }
-  if(['raid','aim'].includes(game.stage)) riders(b)
+  if(['raid','aim'].includes(game.stage)) riders(b,t)
+  else arrival=undefined
+  const glow=ctx.createRadialGradient(118,118,0,118,118,28)
+  glow.addColorStop(0,'rgba(255,195,50,'+(.31+.09*Math.sin(t*8))+')')
+  glow.addColorStop(1,'transparent')
+  b(90,90,56,56,glow)
   farmer(ctx,b,s,t)
 }
