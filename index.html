@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La última milpa</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#181520;color:#ffe6b7;font:17px Georgia,serif;display:grid;min-height:100svh;place-items:center}
+main{width:min(100%,1120px);padding:8px}
+header,footer,nav{display:flex;gap:6px;align-items:center;justify-content:space-between}
+h1{font-size:clamp(18px,4vw,34px);margin:6px 0;font-weight:normal}
+button{min-height:44px;border:1px solid #bb8954;color:inherit;background:#36242a;font:inherit;padding:5px 9px;cursor:pointer}
+button:hover,button:focus-visible,button.on{background:#ffd390;color:#25171d}
+canvas{display:block;width:100%;image-rendering:pixelated;touch-action:none;border-block:3px double #daa456;margin:6px 0}
+nav button{flex:1}
+output{display:block;background:#f3d79d;color:#2a1920;margin:7px 0;padding:10px;border-block:4px double #542e29}
+@media(max-width:540px){body{font-size:14px}button{padding:4px}}
+@media(max-height:520px){main{width:min(100%,140svh)}header,nav,footer{font-size:14px}h1{font-size:18px}output{margin:3px;padding:3px}}
+</style>
+<main>
+<header><h1>La última milpa</h1><span id="phase"></span><button id="sound">Sonido · no</button></header>
+<canvas width="432" height="210" aria-label="Parcela. Usa los botones para ir a cada lugar."></canvas>
+<nav aria-label="Recorrer"></nav>
+<output aria-live="polite">Toca el suelo para caminar o elige un lugar para inspeccionarlo.</output>
+<footer><span>✦ &nbsp; La parcela · v0.01</span><button id="time"></button></footer>
+</main>
+<script type="module" src="./game.js"></script>
+</html>
