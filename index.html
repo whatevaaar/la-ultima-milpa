@@ -21,6 +21,8 @@ aside{position:absolute;right:0;top:0;width:36%;background:#ffe3b2 url(faces.png
 aside strong{position:absolute;bottom:9%;width:100%;text-align:center;color:#311d1a;font-size:clamp(15px,3vw,32px)}
 #inventory{padding:9px 0;color:#f0bf77}
 article{background:#f7deb0;color:#281921;padding:12px 16px;border-block:5px double #513327}
+blockquote:empty{display:none}
+blockquote{font-style:italic;border-left:4px solid #9e4933;padding-left:12px;margin:8px 0 14px}
 h2,p{margin:0 0 8px}
 p{line-height:1.4}
 nav button{color:#fff0cb;flex:auto}
@@ -37,7 +39,7 @@ footer{margin-top:9px;font-size:14px}
 <header><h1>La última milpa</h1><b id="day"></b><button id="sound">Sonido · no</button></header>
 <div id="view"><div id="moon"></div><canvas width="432" height="243" aria-label="Toca el patio para caminar"></canvas><aside hidden><strong></strong></aside></div>
 <div id="inventory"></div>
-<article aria-live="polite"><h2></h2><p></p><div id="bar" hidden><i id="zone"></i><i id="needle"></i></div><nav></nav></article>
+<article aria-live="polite"><h2></h2><blockquote></blockquote><p></p><div id="bar" hidden><i id="zone"></i><i id="needle"></i></div><nav></nav></article>
 <footer><span id="seed"></span><button id="reset">Reiniciar</button></footer>
 </main>
 <script type="module" src="./game.js"></script>

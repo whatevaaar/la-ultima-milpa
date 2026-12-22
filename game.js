@@ -41,7 +41,7 @@ setInterval(chirp,3400)
 function textFor(s){
   const report=s.log.join(' ')
   switch(s.stage){
-    case 'day': return (s.hunger?'Si vuelves a pasar hambre, abandonarás la parcela. ':'')+'Resiste tres noches. Las tortillas alimentan hoy. Cada siembra da dos costales al amanecer. Al recibir la visita termina el trabajo.'
+    case 'day': return (s.hunger?'Si vuelves a pasar hambre, abandonarás la parcela. ':'')+'Toca el patio para caminar. Resiste tres noches. Las tortillas alimentan hoy. Cada siembra da dos costales al amanecer. Al recibir la visita termina el trabajo.'
     case 'visit': return '«'+requests[s.day-1]+'»'+(s.corn?'':' No te queda maíz.')
     case 'dusk': return report+' '+(s.fed?'Ya comiste.':'Esta noche no cenarás.')+' Una sola redada en tres noches. Vigilar mejora la puntería.'
     case 'listen': return 'El viento mueve las hojas. Algo cruje detrás de la cerca…'
@@ -71,6 +71,13 @@ function restart(seed){
   paint()
 }
 el('#reset').onclick=()=>{if(confirm('¿Volver al primer día con la misma semilla?')) restart(game.seed)}
+function verse(s){
+  if(s.stage==='lost') return 'Quedó la puerta entreabierta, quedó apagado el fogón. El hambre cruzó la cerca y en la casa se quedó.'
+  if(s.stage!=='end') return ''
+  const first=s.memory[0]?'Petra divisó los potros y al rancho vino a avisar.':'Sin aviso de los potros, la noche empezó a temblar.'
+  const last=s.corn?'Quedó maíz en la casa para volver a sembrar.':'Quedó la casa en silencio, ni un grano para sembrar.'
+  return first+' '+last
+}
 function paint(){
   clearTimeout(timer)
   const s=game
@@ -85,6 +92,7 @@ function paint(){
   el('#inventory').textContent='Maíz × '+s.corn+'   ·   '+(s.fed?'Tortillas listas':s.hunger?'Hambre alta':'Sin comer')+'   ·   '+(s.planted?'Sembrado':'Sin siembra')
   el('h2').textContent=visit?people[s.day-1]:stageNames[s.stage]
   el('p').textContent=textFor(s)
+  el('blockquote').textContent=verse(s)
   el('#bar').hidden=s.stage!=='aim'
   el('#zone').style.left=50-target(s)+'%'
   el('#zone').style.width=2*target(s)+'%'
