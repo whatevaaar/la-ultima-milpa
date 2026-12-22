@@ -7,19 +7,51 @@ async function test(){
       const page=await browser.newPage({hasTouch:touch,viewport:touch?{width:375,height:667}:{width:1280,height:720}})
       const errors=[]
       page.on('pageerror',e=>errors.push(e.message))
-      await page.goto('http://127.0.0.1:5173/')
+      page.setDefaultTimeout(7500)
+      await page.goto(process.env.GAME_URL || 'http://127.0.0.1:5173/')
       const click=touch?'tap':'click'
-      const canvas=page.locator('canvas')
-      const box=await canvas.boundingBox()
-      await canvas[click]({position:{x:box.width*.34,y:box.height*.69}})
-      await page.getByText(/Dos costales/).waitFor({timeout:5000})
-      await page.locator('#sound')[click]()
-      await page.locator('nav button').last()[click]()
-      await page.getByText(/Hay huellas/).waitFor({timeout:6000})
-      for(const label of ['Tarde','Noche','Mañana']){
-        await page.locator('#time')[click]()
-        await page.getByText(label,{exact:true}).waitFor({timeout:2000})
+      const press=id=>page.locator('#'+id)[click]()
+      await page.locator('canvas')[click]({position:{x:35,y:65}})
+      await press('sound')
+      const seed=await page.locator('#seed').innerText()
+      let raids=0
+      for(let i=1;i<=3;i++){
+        await press('eat')
+        await press('plant')
+        await press('visit')
+        await page.locator('aside').waitFor()
+        if(process.env.SHOTS && !touch && i===1) await page.screenshot({path:'visita.png',fullPage:true})
+        await press('deny')
+        await press('dark')
+        await page.locator('#hide,#next,#repeat').first().waitFor()
+        if(await page.locator('#hide').count()){
+          raids++
+          if(process.env.SHOTS && !touch) await page.screenshot({path:'redada.png',fullPage:true})
+          if(touch || i===2) await press('hide')
+          else {
+            await press('aim')
+            await press('fire')
+          }
+        }
+        if(i<3)await press('next')
       }
+      assert.equal(raids,1)
+      await page.getByText('Tres noches en pie').waitFor()
+      await press('repeat')
+      assert.equal(await page.locator('#seed').innerText(),seed)
+      await press('plant')
+      await press('visit')
+      await press('give')
+      await press('dark')
+      await press('next')
+      await press('visit')
+      await press('deny')
+      await press('stash')
+      await page.locator('#hide,#repeat').first().waitFor()
+      if(await page.locator('#hide').count())await press('hide')
+      await page.getByText('La casa vacía').waitFor()
+      await press('new')
+      assert.notEqual(await page.locator('#seed').innerText(),seed)
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       assert.deepEqual(errors,[])
       console.log(touch?'touch OK':'mouse OK')
