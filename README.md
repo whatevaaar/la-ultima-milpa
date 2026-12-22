@@ -1,18 +1,9 @@
-# La última milpa · v0.2
+# La última milpa · v0.3 — La deuda
 
-Sirve la carpeta con `npm run dev` (Python 3) y abre http://127.0.0.1:5173.
-Toca el patio para caminar. Decide antes de recibir a cada vecino. Dos noches seguidas sin comer terminan la partida. Puedes sobrevivir sin disparar.
+Encuentro lateral en tiempo real para navegador. Abre el sitio desde la raíz o ejecuta npm run dev con Python 3. Node 22+ para npm test y node build.js (HTML autónomo).
 
-Node 22+ · `npm test`. Para las pruebas de navegador con el servidor activo usa `npm install --no-save playwright@1.56.1`, `npx playwright install chromium` y `node browser.cjs`.
-La semilla fija la noche de la redada y las pistas ambientales. Repetir conserva la semilla. Recargar inicia otra partida.
+Camina con A/D, corre con Shift y usa E para hablar de cerca o entrar por la puerta turquesa. Puedes retirarte por el borde izquierdo. El tiempo sigue mientras conversas. Escape pausa.
 
-Escenario ficticio. Cosecha acelerada por diseño. Arte generado para esta demo.
+El rifle empieza cerrado y vacío. R abre y cierra, F coloca un cartucho cuando está abierto. Clic derecho alterna la postura, el mouse orienta el cañón, espacio contiene el aire por un tiempo limitado y clic izquierdo intenta disparar. La posición del cañón determina el resultado. En pantalla táctil arrastra en la escena para apuntar y mantén los controles de movimiento. El sonido arranca al interactuar.
 
-Con `node build.js` genera La-ultima-milpa-v0.2.html para abrir sin conexión.
-
-## Ritmo y despliegue
-
-Vercel puede servir la raíz como sitio estático sin compilación. Para la copia autónoma usa node build.js en local.
-La meta de 10–15 minutos se mide desde el primer movimiento o decisión hasta el desenlace, descontando las pestañas ocultas. No se envían datos. Para comparar partidas registra la semilla, duración, pistas y desenlace. Los recorridos de Playwright usan pistas y no miden el ritmo humano.
-
-Gira surcos para conectar el agua, enciende el comal por cruces y deduce huellas con las pistas de cada fila y columna. Los números indican grupos separados por huecos. Volver cancela la tarea sin gastar el costal. Tras rastrear puedes dar la señal para proteger dos costales, a riesgo de perder lo sembrado.
+Para probar en navegador con el servidor local activo instala Playwright 1.56.1 y Chromium y ejecuta node browser.cjs. El flujo comprueba mouse y táctil. El módulo duel.js contiene la simulación. La versión de tres días queda en el historial de v0.2 (c69ca22). Este prototipo se centra en un encuentro y se reinicia sin memoria entre partidas.

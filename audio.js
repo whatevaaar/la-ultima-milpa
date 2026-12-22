@@ -29,7 +29,22 @@ export function soundscape(ac){
     for(const d of [0,.12,.36,.47]) note(186,48,.18,.13,d,pan)
   }
   function cue(k){
-    if(k==='fire') note(430,26,.55,.24)
+    if(k==='fire'){
+      const burst=ac.createBufferSource()
+      burst.buffer=buffer
+      const gain=ac.createGain()
+      gain.gain.value=.24
+      gain.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.38)
+      burst.connect(gain).connect(ac.destination)
+      burst.start()
+      burst.stop(ac.currentTime+.4)
+      note(430,26,.55,.24)
+      note(105,40,.65,.055,.29,-.7)
+      note(85,50,.5,.03,.58,.6)
+    }
+    else if(k==='cycle'){note(920,210,.09,.07);note(560,190,.08,.07,.1)}
+    else if(k==='load')note(1420,660,.09,.04)
+    else if(k==='click')note(620,95,.045,.06)
     else if(k==='visit') knock(-.65)
     else if(k==='raid') knock(.35)
     else note(440,330,.09,.04)
@@ -56,5 +71,5 @@ export function soundscape(ac){
       note(2100,1460,.19,.018,.19,.5)
     }
   }
-  return {cue,frame,knock}
+  return {cue,frame,knock,silence:on=>breeze.gain.setTargetAtTime(on?0:.04,ac.currentTime,.08)}
 }
