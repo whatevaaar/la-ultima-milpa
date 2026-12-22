@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es-MX">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>La última milpa · La deuda</title>
 <style>
 *{box-sizing:border-box}
@@ -13,7 +13,8 @@ h1{margin:0;font-weight:normal;font-size:clamp(20px,3vw,31px)}
 small{color:#dfad79;letter-spacing:2px}
 button{background:#302323;border:1px solid #ad805a;color:inherit;padding:8px 12px;font:inherit;min-height:44px;cursor:pointer;touch-action:none;user-select:none}
 button:hover,button[aria-pressed=true],button:active{background:#ecc58b;color:#21151c}
-section{position:relative;aspect-ratio:16/9;background:#291e23 url(field.png) center/cover;border-block:3px double #dfa568;overflow:hidden}
+#world{position:absolute;inset:0;background:#291e23 url(field.png) center/100% 100%;transform-origin:0 0}
+section{position:relative;aspect-ratio:16/9;border-block:3px double #dfa568;overflow:hidden}
 canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:crosshair;touch-action:none}
 #speech{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#1b1015de;color:#fff1c7;max-width:94%;width:max-content;padding:9px 16px;text-align:center;font-size:clamp(15px,2vw,23px);pointer-events:none}
 #status{margin:8px 0;color:#ffd798}
@@ -21,25 +22,85 @@ canvas{display:block;width:100%;height:100%;position:absolute;inset:0;cursor:cro
 #pad{display:none}
 #pad button{flex:auto}
 #restart{background:#ebc383;color:#21151c}
-@media(pointer:coarse),(max-width:760px){#pad{display:flex}body{font-size:15px}small{display:none}#help{display:none}}
-@media(orientation:landscape) and (max-height:550px){header{position:absolute;top:0;right:0;z-index:2;padding:0}header h1{display:none}header button{font-size:12px;padding:3px;min-height:30px}main{max-width:145vh}section{height:68svh;margin:auto}#pad button{padding:2px 5px;min-height:36px;font-size:13px}#status{margin:2px 0}#pad{gap:2px}}
+
+@media(max-height:550px) and (orientation:portrait){main{font-size:14px}}
+#intro,#left,#right,#tools,#resume,#dial{display:none}
+[hidden]{display:none!important}
+@media(pointer:coarse),(any-pointer:coarse),(max-width:760px){
+body{background:radial-gradient(ellipse at 50% 68%,#322321,#171319 73%);overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+main{height:100dvh;max-width:100%;padding:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(5px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:grid;grid-template-columns:1fr 1fr;grid-template-rows:46px auto 52px 52px 1fr 50px;grid-template-areas:"head head" "scene scene" "speech speech" "status status" "left right" "tools tools";gap:3px;touch-action:none}
+header{grid-area:head;padding:0 4px;flex-wrap:nowrap}
+h1{font-size:clamp(16px,5vw,24px)}
+small,footer,#help{display:none}
+button{font:600 14px system-ui;border-radius:10px;padding:6px 10px;min-width:44px;min-height:46px;box-shadow:inset 0 1px #ffe9ab25,0 2px #110f13;touch-action:none}
+button:hover{background:#302323;color:inherit}
+button:active,button[aria-pressed=true]{background:#ffc97f;color:#201721}
+#audio,#pause{border:0;box-shadow:none;background:none;color:#edd0a1;padding:3px;font-size:13px}
+#audio{margin-left:auto}
+section{grid-area:scene;width:100%;height:min(37dvh,80vw,calc(100dvh - 314px));aspect-ratio:auto;justify-self:center;align-self:center;border:0;box-shadow:0 0 0 1px #825638}
+#speech{grid-area:speech;position:static;transform:none;place-self:center;max-width:100%;font-size:clamp(14px,4vw,18px);line-height:1.15;padding:0 4px;background:none}
+#status{grid-area:status;display:grid;gap:2px;margin:0;text-align:center;justify-content:center;border-block:1px solid #91624270;font:600 14px system-ui}
+#prompt{font:14px Georgia,serif;color:#f4dfbf}
+#left,#right{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:clamp(5px,1vh,16px)}
+#left{grid-area:left}#right{grid-area:right}
+#stick,#aim{position:relative;width:clamp(82px,15dvh,148px);height:clamp(82px,15dvh,148px);border-radius:50%;background:radial-gradient(#392921 0 45%,#191318 47% 64%,#805632 65% 66%,#21191a 67%);border:1px solid #b88957;color:#f4c98a;padding:0;font:23px Georgia,serif}
+#stick span,#aim span{display:block;margin:auto;width:48%;aspect-ratio:1;align-content:center;border-radius:50%;border:1px solid #ac8057;background:#503629;box-shadow:0 2px 6px #090609}
+#aim[aria-pressed=true]{box-shadow:0 0 0 3px #ffbc62}
+#aim[aria-pressed=true] span{background:#a14a2a;color:white}
+.caption{font:600 13px system-ui;color:#edc890;text-align:center}
+#tools{grid-area:tools;display:flex;align-items:center;gap:8px;justify-content:center}
+#tools button{flex:1;max-width:220px}
+#tools #fire{background:#973927;border-color:#ea8058;color:#fff1cc}
+#tools #talk{background:#f3cc8e;color:#291922}
+#tools #resume{display:block}
+#intro{display:grid;position:fixed;inset:0;z-index:5;place-items:center;background:#130e15b8;overflow:auto;padding:10px}
+#intro article{margin:auto;width:min(95%,396px);border:4px double #a57344;background:#23191a;padding:clamp(12px,4vw,24px);box-shadow:0 16px 60px #0008}
+#intro h2{font-size:26px;margin:0 0 12px;color:#ffcf88}
+#intro p{font-size:16px;line-height:1.35;margin:10px 0}
+#intro button{width:100%;background:#f2c887;color:#20151a;margin-top:8px}
+#intro #again{background:transparent;color:#f2c887}
+}
+@media(orientation:landscape) and (max-height:600px) and (min-width:480px){
+main{grid-template-columns:clamp(84px,15vw,144px) 1fr clamp(84px,15vw,144px);grid-template-rows:46px 1fr 48px;grid-template-areas:"head head head" "left scene right" "tools status toolsB";gap:2px}
+#left,#right{gap:7px;padding-top:20px}
+#stick,#aim{width:min(14vw,30dvh);height:min(14vw,30dvh)}
+section{height:auto;aspect-ratio:16/9;width:min(100%,calc((100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom))*1.777));align-self:end}
+#speech{grid-area:scene;align-self:start;z-index:2;background:#1d1115e6;max-width:100%;font-size:15px;padding:4px 8px}
+#status{border:0;font-size:13px}
+#tools{display:contents}
+#tools button{grid-area:tools;width:100%;height:100%;padding:2px}
+#tools #talk,#tools #fire,#tools #resume,#tools #restart{grid-area:toolsB}
+#intro article{width:min(96%,620px);padding:10px 18px}
+#intro p{margin:5px 0}
+#intro h2{font-size:21px;margin:0 0 5px}
+#intro button{width:46%}
+}
 </style>
 <main>
-<header><h1>La última milpa</h1><small>I · LA DEUDA</small><button id="audio">Sonido · sí</button></header>
-<section>
-<canvas width="1296" height="729" aria-label="El patio de la milpa. Apunta con el mouse o arrastra el dedo."></canvas>
+<header><h1>La última milpa</h1><small>I · LA DEUDA</small><button id="audio">Sonido · sí</button><button id="pause">Pausa</button></header>
+<section><div id="world">
+<canvas width="1296" height="729" aria-label="El patio de la milpa. Apunta con el mouse o arrastra el dedo."></canvas></div></section>
 <div id="speech" role="status">El camino está solo.</div>
-</section>
 <div id="status"><span id="gun"></span><span id="prompt"></span></div>
-<div id="pad">
-<button data-hold="KeyA">◀</button><button data-hold="KeyD">▶</button><button data-hold="ShiftLeft">Correr</button>
-<button data-do="talk">Hablar / entrar</button><button data-do="cycle">Mecanismo</button><button data-do="load">Cargar</button>
-<button data-do="aim">Encarar</button><button data-hold="Space">Contener aire</button><button data-do="fire">Disparar</button>
+
+<div id="left"><button id="stick" aria-label="Desliza para caminar o correr"><span>↔</span></button><div class="caption">Mover</div></div>
+<div id="right"><button id="aim" aria-label="Encarar o bajar y apuntar"><span>◎</span></button><div class="caption" id="aimLabel">Encarar</div></div>
+<div id="tools">
+<button id="mechanism">Abrir</button><button id="breath" hidden>Contener aire</button>
+<button id="talk">Hablar</button><button id="fire" hidden>Disparar</button>
+<button id="resume" hidden>Otra vez</button>
 </div>
+<div id="intro" hidden role="dialog" aria-labelledby="title"><article>
+<h2 id="title">La deuda</h2>
+<p><b>Izquierda ·</b> Desliza para caminar. Lleva el pulgar al borde para correr.</p>
+<p><b>Derecha ·</b> Toca el círculo para levantar o bajar el rifle. Arrastra arriba y abajo para apuntar.</p>
+<p><b>Rifle ·</b> Abre, carga y cierra con tres toques. Solo el botón rojo dispara.</p>
+<button id="start">Entrar al patio</button><button id="again" hidden>Reiniciar</button>
+</article></div>
 <footer>
 <div id="help">A / D · caminar &nbsp; Shift · correr &nbsp; E · hablar o entrar &nbsp; R · abrir / cerrar &nbsp; F · cargar<br>
 Mouse · orientar &nbsp; Clic derecho · encarar / bajar &nbsp; Espacio · contener el aire &nbsp; Clic izquierdo · disparar</div>
-<button id="restart">Otra vez</button><button id="pause">Pausa</button>
+<button id="restart">Otra vez</button>
 </footer>
 </main>
 <script type="module" src="./scene.js"></script>
