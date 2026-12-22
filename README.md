@@ -7,3 +7,5 @@ Node 22+ · `npm test`. Para las pruebas de navegador con el servidor activo usa
 La semilla fija la noche de la redada y las pistas ambientales. Repetir conserva la semilla. Recargar inicia otra partida.
 
 Escenario ficticio. Cosecha acelerada por diseño. Arte generado para esta demo.
+
+Con `node build.js` genera La-ultima-milpa-v0.1.html para abrir sin conexión.

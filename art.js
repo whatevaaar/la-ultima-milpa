@@ -6,34 +6,36 @@ function brush(ctx) {
   }
 }
 
-function farmer(b,s,t){
-  const moving = s.x!==s.target
-  const stride = moving?Math.round(4*Math.sin(t*15)):0
-  const y = 201+(Math.abs(stride)>2?1:0)
-  const p = (x,h,w,d,c)=>b(s.x+(s.facing===1?x:-x-w),y+h,w,d,c)
-  p(-13,0,26,2,'#57253188')
-  for(const a of [stride-4,4-stride]){
-    p(a-3,-13,7,14,ink)
-    p(a-2,-12,5,9,'#f9db9f')
-    p(a,-2,6,3,ink)
+const hero=new Image()
+hero.src='hero.png'
+function farmer(ctx,b,s,t){
+  if(!hero.naturalWidth)return
+  const stride=s.x===s.target?0:Math.round(4*Math.sin(t*15))
+  ctx.save()
+  ctx.translate(Math.round(s.x),202)
+  ctx.scale(s.facing,1)
+  b(-16,0,32,2,'#371e2788')
+  if(stride){
+    for(const x of [stride-4,4-stride]){
+      b(x-3,-16,7,16,ink)
+      b(x-2,-15,5,12,'#ffdc9f')
+      b(x,-2,6,3,ink)
+    }
   }
-  p(-7,-30,15,19,ink)
-  p(-5,-29,11,14,'#fff1bc')
-  p(-6,-16,13,3,'#893831')
-  p(-5,-26,5,11,'#d7a36d')
-  p(-5,-16,4,5,'#b65932')
-  p(-6,-41,15,13,ink)
-  p(0,-39,9,9,'#e08b49')
-  p(5,-37,2,2,ink)
-  p(3,-32,7,2,ink)
-  p(-8,-29,15,3,'#cd3227')
-  p(-11,-26,6,4,'#b2222a')
-  p(-8,-49,16,10,ink)
-  p(-6,-48,12,6,'#ffcb58')
-  p(-16,-43,33,5,ink)
-  p(-15,-44,31,3,'#efa63c')
+  const fraction=stride?.75:1
+  ctx.drawImage(hero,0,0,hero.width,hero.height*fraction,-21,-62+Math.round(Math.abs(stride)/3),42,62*fraction)
+  ctx.restore()
 }
-
+function riders(b){
+  for(const x of [214,230]){
+    b(x,138,14,6,'#0b0e1d')
+    b(x-2,135,5,5,ink)
+    for(const leg of [1,4,10,12]) b(x+leg,144,1,6,'#0b0e1d')
+    b(x+5,131,5,8,'#0b0e1d')
+    b(x+6,127,3,4,ink)
+    b(x+3,128,9,1,ink)
+  }
+}
 export function draw(canvas,s,t,game){
   const ctx=canvas.getContext('2d')
   ctx.clearRect(0,0,432,243)
@@ -53,5 +55,6 @@ export function draw(canvas,s,t,game){
     b(268+i*12,183,2,5,'#748639')
     b(265+i*12,182,4,2,'#a9c84d')
   }
-  farmer(b,s,t)
+  if(['raid','aim'].includes(game.stage)) riders(b)
+  farmer(ctx,b,s,t)
 }

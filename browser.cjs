@@ -16,12 +16,12 @@ async function test(){
       const seed=await page.locator('#seed').innerText()
       let raids=0
       for(let i=1;i<=3;i++){
-        await press('eat')
+        if(i!==1) await press('eat')
         await press('plant')
         await press('visit')
         await page.locator('aside').waitFor()
         if(process.env.SHOTS && !touch && i===1) await page.screenshot({path:'visita.png',fullPage:true})
-        await press('deny')
+        await press(i===1?'give':'deny')
         await press('dark')
         await page.locator('#hide,#next,#repeat').first().waitFor()
         if(await page.locator('#hide').count()){
@@ -37,6 +37,7 @@ async function test(){
       }
       assert.equal(raids,1)
       await page.getByText('Tres noches en pie').waitFor()
+      assert.ok(await page.locator('blockquote').innerText())
       await press('repeat')
       assert.equal(await page.locator('#seed').innerText(),seed)
       await press('plant')
