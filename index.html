@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="es-MX">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>La última milpa · Tres días</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17151b;color:#f7e0b3;font:17px Georgia,serif}
+main{width:min(100%,1060px);margin:auto;padding:8px}
+header,nav,footer,#inventory{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:clamp(21px,4vw,34px);margin:6px 0;font-weight:normal}
+button{min-height:44px;border:1px solid #ad8252;color:inherit;background:#302127;font:inherit;padding:6px 12px;cursor:pointer;touch-action:manipulation}
+button:hover,button:focus-visible{background:#ffd390;color:#25171d}
+#view{position:relative;background:#182438 url(field.png) center/cover;aspect-ratio:16/9;overflow:hidden}
+#moon,canvas{position:absolute;width:100%;height:100%;inset:0}
+#moon{background:url(night.png) center/cover;opacity:0;transition:opacity .9s}
+.dark #moon{opacity:1}
+canvas{image-rendering:pixelated;touch-action:none}
+.dark canvas{filter:brightness(.72) saturate(.7)}
+aside{position:absolute;right:0;top:0;width:36%;background:#ffe3b2 url(faces.png) 0 0/300% auto no-repeat;height:100%;border-left:4px double #432a24;pointer-events:none}
+aside strong{position:absolute;bottom:9%;width:100%;text-align:center;color:#311d1a;font-size:clamp(15px,3vw,32px)}
+#inventory{padding:9px 0;color:#f0bf77}
+article{background:#f7deb0;color:#281921;padding:12px 16px;border-block:5px double #513327}
+blockquote:empty{display:none}
+blockquote{font-style:italic;border-left:4px solid #9e4933;padding-left:12px;margin:8px 0 14px}
+h2,p{margin:0 0 8px}
+p{line-height:1.4}
+nav button{color:#fff0cb;flex:auto}
+nav button:first-child{background:#77321f}
+nav button:hover{color:#fff;background:#994526}
+footer{margin-top:9px;font-size:14px}
+#bar{height:19px;background:#814732;position:relative;margin:12px 0}
+#zone,#needle{display:block;position:absolute;height:100%;background:#72935b}
+#needle{width:5px;background:white;box-shadow:0 0 0 2px black}
+@media(max-width:570px){body{font-size:15px}button{padding:5px 8px}article{padding:9px}h2{font-size:20px}#inventory{font-size:13px}}
+@media(max-height:550px) and (orientation:landscape){main{display:grid;grid-template-columns:55% 45%}header,footer{grid-column:span 2}article{grid-column:2;grid-row:2/4;font-size:14px}#inventory{font-size:13px}}
+dialog{background:#251f25;color:#ffe4ae;border:4px double #c49356;width:min(96vw,530px);padding:12px;max-height:95dvh}
+dialog::backdrop{background:#100916ad}
+#grid{display:grid;margin:10px auto;gap:2px;width:min(100%,53vh);font:600 15px system-ui}
+#grid>*{display:grid;place-items:center;white-space:pre;text-align:center;min-width:0;line-height:1}
+#grid button{padding:0;aspect-ratio:1;min-height:0;width:100%;background:#493431;color:#e5bd83;border:1px solid #745542;font:24px monospace}
+#grid button.lit{color:#ffecb4;background:#934629}
+#grid.plant button{font-size:clamp(24px,6vh,44px)}
+#grid.plant .lit{background:#135460;color:#9ef3ff}
+#grid.watch button{background:#1e2635;border-color:#4d5365}
+#grid.watch button.lit{background:#d1ae71;color:#281924}
+#grid button:focus-visible,#grid .hinted{outline:2px solid white;z-index:1}
+#grid .match{color:#89d9ac}
+#grid span{font-size:clamp(10px,2.6vw,13px)}
+#tools{display:flex;gap:4px;flex-wrap:wrap;margin-top:9px}
+#tools button{flex:auto;font-size:15px}
+#finish{background:#276049}
+#tools button:disabled{opacity:.5}
+#tools button:hover{color:#fff;background:#763821}
+dialog p{font-size:16px}
+@media(max-height:540px){#grid{width:min(100%,350px)}}
+</style>
+<main>
+<header><h1>La última milpa</h1><b id="day"></b><button id="sound">Sonido · no</button></header>
+<div id="view"><div id="moon"></div><canvas width="432" height="243" aria-label="Toca el patio para caminar"></canvas><aside hidden><strong></strong></aside></div>
+<div id="inventory"></div>
+<article aria-live="polite"><h2></h2><blockquote></blockquote><p></p><div id="bar" hidden><i id="zone"></i><i id="needle"></i></div><nav></nav></article>
+<footer><span id="seed"></span><button id="reset">Reiniciar</button></footer>
+</main>
+<dialog aria-labelledby="workTitle"><h2 id="workTitle"></h2><p id="guide"></p>
+<div id="grid"></div><div id="progress" role="status"></div>
+<div id="tools"><button id="help">Pista</button><button id="undo">Deshacer</button><button id="back">Volver</button><button id="finish" hidden>Terminar</button></div>
+</dialog>
+<script type="module" src="./game.js"></script>
+</html>
