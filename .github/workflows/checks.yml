@@ -39,7 +39,7 @@ jobs:
           else
             echo "::warning::Sin SONAR_TOKEN. Quality Gate sin evaluar."
           fi
-      - uses: SonarSource/sonarqube-scan-action@v6
+      - uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         if: steps.config.outputs.enabled == 'true'
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
