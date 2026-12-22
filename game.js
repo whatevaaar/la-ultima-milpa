@@ -1,3 +1,4 @@
+import {soundscape} from './audio.js'
 import {start,walk,tick,places} from './rules.js'
 import {season,choices,play,target,people} from './season.js'
 import {draw} from './art.js'
@@ -13,31 +14,19 @@ const stageNames={day:'La jornada',visit:'La visita',dusk:'Anochece',listen:'En 
 const requests=['Mi muchacho lleva dos días con puro caldo. ¿Me apartas un costal?','Se me echó a perder la semilla. Si me prestas maíz, te devuelvo de mi cosecha.','Mis mulas no aguantan otra subida sin comer. ¿Tienes un costal para el camino?']
 const labels={eat:'Hacer tortillas · 1',plant:'Sembrar · 1',visit:'Recibir visita',give:'Darle un costal',deny:'Despedirse',stash:'Ocultar un costal',dark:'Vigilar el camino',listen:'Escuchar',hide:'Esconderme',aim:'Apuntar',fire:'Disparar',next:'Empezar el día siguiente'}
 let audio
-function chirp(){
-  if(!audio) return
-  const tone=audio.createOscillator()
-  const volume=audio.createGain()
-  const now=audio.currentTime
-  tone.frequency.value=el('#view').classList.contains('dark')?3900:1700
-  tone.frequency.linearRampToValueAtTime(tone.frequency.value+530,now+.14)
-  volume.gain.value=.025
-  volume.gain.exponentialRampToValueAtTime(.0001,now+.19)
-  tone.connect(volume).connect(audio.destination)
-  tone.start()
-  tone.stop(now+.2)
-}
-sound.onclick=()=>{
-  if(audio) {
-    audio.close()
-    audio=null
-  } else {
+let music
+sound.onclick=async()=>{
+  if(!audio){
     audio=new AudioContext()
-    chirp()
-  }
-  sound.textContent=audio?'Sonido · sí':'Sonido · no'
+    music=soundscape(audio)
+    await audio.resume()
+  }else if(audio.state==='running') await audio.suspend()
+  else await audio.resume()
+  sound.textContent=audio.state==='running'?'Sonido · sí':'Sonido · no'
 }
-setInterval(chirp,3400)
-
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden && audio?.state==='running') sound.click()
+})
 function textFor(s){
   const report=s.log.join(' ')
   switch(s.stage){
@@ -59,6 +48,7 @@ function button(label,id,callback){
   el('nav').append(b)
 }
 function act(k){
+  if(audio?.state==='running') music.cue(k)
   game=play(game,k,pulse)
   state=walk(state,({eat:73,plant:321,visit:192,stash:126,hide:67,dark:215})[k]??state.target)
   footing=''
@@ -125,6 +115,7 @@ function frame(now){
     footing=state.active===places[1]?'Quedan '+game.corn+' costales.':state.active.note
     el('p').textContent=footing+' '+textFor(game)
   }
+  if(audio?.state==='running') music.frame(game.stage,state.x!==state.target)
   draw(canvas,state,now/1000,game)
   if(game.stage==='aim'){
     pulse=50+49*Math.sin(now/420)
