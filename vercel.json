@@ -1,5 +1,21 @@
 {
-  "buildCommand":"npm run build",
-  "outputDirectory":"dist",
-  "redirects":[{"source":"/umbral","destination":"/","permanent":true},{"source":"/umbral/index.html","destination":"/","permanent":true}]
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "redirects": [
+    {
+      "source": "/umbral",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/umbral/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/umbral/index.html",
+      "destination": "/",
+      "permanent": true
+    }
+  ]
 }
