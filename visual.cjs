@@ -54,7 +54,7 @@ async function run() {
  if(step==='siembra-humeda'){
  app.player.yaw=0;app.player.pitch=-.065;tick();
  app.pos.set(0,1.58,-3.4);press('KeyE');press('KeyE');
- app.pos.set(3,1.58,-2.5);press('KeyE');app.pos.set(3.5,1.58,-3.3);
+ app.pos.set(3,1.58,-2.5);press('KeyE');app.pos.set(1.75,1.58,-3.15);
  app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
  }
  if(step==='jarra-vacia'){
@@ -64,7 +64,7 @@ async function run() {
  }
  if(step==='noche-sin-agua'){press('KeyN');app.pos.set(0,1.58,.8);app.player.pitch=-.12}
  if(step==='siembra-seca'){
- press('KeyN');app.pos.set(3.5,1.58,-3.3);
+ press('KeyN');app.pos.set(1.75,1.58,-3.15);
  app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
  }
  tick()

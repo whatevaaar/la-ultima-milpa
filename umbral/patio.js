@@ -140,7 +140,7 @@ export function createGame(window, backend, effects) {
   wall(wood, -1.88, 0.46, 2.47, 1.84, 0.92, 0.83);
   const plate = shape(
     world,
-    0xa67749,
+    0x87482e,
     -1.15,
     0.95,
     2.47,
@@ -149,6 +149,9 @@ export function createGame(window, backend, effects) {
     0.18,
     tube,
   );
+  // Low clay rim: reads as an empty vessel under both daylight and the quinqué.
+  shape(world, 0x9a5839, -1.15, .963, 2.47, .168, .168, .168,
+    new M.TorusGeometry(1, .09, 5, 12)).rotation.x = Math.PI / 2;
   const lamp = new M.PointLight(0xff963e, 12, 7);
   lamp.position.set(-1.57, 1.29, 2.28);
   world.add(lamp);

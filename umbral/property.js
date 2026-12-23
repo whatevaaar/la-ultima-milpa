@@ -23,14 +23,22 @@ export function buildProperty({ world, group, shape, tube, wood, iron, gold }) {
   shape(bed, wood, 0, .085, .08, .025, .12, .025);
 
   const seeds = Array.from({ length: 5 }, (_, i) => {
-    const plot = group(world, 2.3 + i * .41, .035, -2.42);
+    const plot = group(world, 2.3 + i * .41, .038, -2.42);
     plot.name = "Surco sembrado " + (i + 1);
-    shape(plot, 0x40251b, 0, .02, 0, .18, .12, .27, tube);
-    const damp = shape(plot, 0x654638, 0, .075, 0, .16, .014, .24, tube);
+    // Shallow irregular disturbed soil rather than a protruding disc.
+    const land = new M.CylinderGeometry(1, 1, 1, 7);
+    shape(plot, 0x785439, 0, .012, 0, .22, .035, .31, land).rotation.y = i * .8;
+    const damp = shape(plot, 0x42312a, 0, .033, 0, .20, .012, .29, land);
+    damp.rotation.y = i * .8;
+    for (let j = 0; j < 7; j++) {
+      const a = j * Math.PI * 2 / 7;
+      shape(plot, 0x70523c, Math.sin(a) * .20, .027, Math.cos(a) * .29,
+        .055, .025, .06, land).rotation.y = a;
+    }
     damp.name = "Tierra húmeda";
-    const cracks = group(plot, 0, .08, 0);
+    const cracks = group(plot, 0, .034, 0);
     for (const sign of [-1, 1]) {
-      shape(cracks, 0x342820, sign * .065, 0, 0, .013, .008, .14).rotation.y = sign * .7;
+      shape(cracks, 0x342820, sign * .065, 0, 0, .025, .01, .22).rotation.y = sign * .7;
     }
     cracks.name = "Tierra seca";
     return { plot, damp, cracks };
