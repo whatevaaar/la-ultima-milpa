@@ -419,7 +419,7 @@ export function createGame(window, backend, effects) {
     call = "HOMBRE · " + place + " — " + line;
     callUntil = time + 1.9;
   }
-  let ammoUntil = 0, mealUntil=-1, priorCookingView=null;
+  let ammoUntil = 0, mealUntil=-1, priorCookingView=null, lastSizzle=-1, lampManual=null;
   function cookFeedback(result){
     if(!result)return;
     if(["cooked","raw","burnt","abandoned"].includes(result)){
@@ -433,6 +433,7 @@ export function createGame(window, backend, effects) {
       if(advanceTortilla(state,dt))cookFeedback("burnt");
       else {
         const c=state.cooking;
+        if(c.stage!=="press"&&time-lastSizzle>.65){lastSizzle=time;fx.layer(2800,-.2,.045,.38);}
         dough.visible=true;
         const scale=c.stage==="press"?.10+c.presses*.032:.196;
         dough.scale.set(scale,c.stage==="press"?.04-c.presses*.009:.012,scale);
@@ -458,7 +459,7 @@ export function createGame(window, backend, effects) {
     light.intensity = litDay ? 3 : 2;
     light.position.set(litDay ? -6 : 4, litDay ? 5 : 7, litDay ? -9 : -10);
     moon.visible = !litDay;
-    lamp.visible = flame.visible = !litDay;
+    lamp.visible = flame.visible = lampManual??!litDay;
     hand.visible = drawn;
     if(!day) carry(state,1,0,0,0);
     const grieving=day&&state.day===2&&state.people.jacinta.alive&&["dead","wounded"].includes(state.kinOutcome);
@@ -615,7 +616,7 @@ export function createGame(window, backend, effects) {
           ? station()[0]
           : code==="KeyV" && state.phase==="day" && station()[0]==="give" ? "decline" : "";
     if (!act(state, action)) return;
-    if(action==="eat"){priorCookingView={...player};player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
+    if(action==="eat"){lastSizzle=time;priorCookingView={...player};player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
     if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
     else if (action === "sleep" && state.night && state.night !== "quiet")
       fx.layer(275, -0.28, 0.66, 0.37);
@@ -724,6 +725,13 @@ export function createGame(window, backend, effects) {
       if(e.code==="KeyQ"){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
       else return;
     }
+    if(e.code==="KeyF"){
+      if(Math.hypot(pos.x-lamp.position.x,pos.z-lamp.position.z)<3 && pos.z>0){
+        lampManual=lamp.visible=flame.visible=!lamp.visible;
+        fx.layer(lamp.visible?2800:520,-.38,.12,.36);
+      }
+      return;
+    }
     if (e.code === "KeyQ" && isWeaponReady(gun)) {
       drawn=!drawn;focus=false;hand.visible=drawn;ammoUntil=time+2;
       if(state.phase==="raid" && !drawn) encounterAction("lower");
@@ -742,10 +750,6 @@ export function createGame(window, backend, effects) {
       const line = choice ? settle(state,choice) : "";
       if (line) endEncounter("trade", "El camino", line);
       return;
-    }
-    if (e.code === "KeyF") {
-      flame.visible = lamp.visible = !lamp.visible;
-      fx.layer(lamp.visible ? 2800 : 520, -0.38, 0.12, 0.36);
     }
     if (e.code === "KeyR") {
       const handle = isWeaponReady(gun) ? startReload : cancelReload;
@@ -1080,6 +1084,7 @@ export function createGame(window, backend, effects) {
   function blast(pan, source = flash) {
     fx.layer(4800, pan, 0.86, 0.21);
     fx.layer(310, pan, 0.8, 0.88);
+    fx.layer(130, pan*.4, .26, 1.15);
     source.intensity = 9;
   }
   const loading = group(hand, 0, 0, 0),
@@ -1205,7 +1210,7 @@ export function createGame(window, backend, effects) {
         if(time<socialLineUntil&&jacinta.root.visible&&Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<4){
           speak("Jacinta",state.kinOutcome==="dead"?"¿Dónde lo dejaste, Tomás? Llévame.":"¿En qué casa está? Tengo que ir.");
         }
-        if(state.phase==="day"&&state.pressure.warned&&state.encounters.length<state.day)cue.textContent="Un disparo por la cuesta";
+        if(state.phase==="day"&&state.pressure.warned&&state.encounters.length<state.day&&time>=mealUntil)cue.textContent="Un disparo por la cuesta";
         if(drawn){
           animateGun(dt);
           notice.textContent=isWeaponReady(gun)?"Q · Guardar el arma":"";

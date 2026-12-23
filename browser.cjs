@@ -57,7 +57,8 @@ async function smoke() {
     await page.getByText(/Tortilla cocida/).waitFor();
     console.log("comal cocido");
     await page.keyboard.down("s");
-    await page.waitForTimeout(700);await page.keyboard.up("s");
+    await page.waitForFunction(()=>!document.querySelector("aside").textContent.includes("Ya comiste hoy"));
+    await page.keyboard.up("s");
     await walkUntil("a", "Acostarse");
     await page.keyboard.press("e");
     await page.locator("footer[data-speaker=\"Hombre del patio\"]").waitFor();

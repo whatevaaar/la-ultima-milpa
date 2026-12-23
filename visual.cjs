@@ -33,6 +33,7 @@ async function run() {
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
  function nightFixture(){app.state.grain++;rest();bargain()}
  window.capture=async step=>{
+ if(step==='arma-enfundada'){rest();tick(185);}
  if(step==='duelo-social'){app.state.kinOutcome='dead';app.state.kinAnswer='lie';app.state.people.hermano.alive=false;nightFixture();rest();tick(120);app.pos.set(-1.4,1.58,-3.1);app.player.yaw=Math.PI/2;app.player.pitch=-.12;tick();}
  if(step==='amenaza-dia'){app.state.light=3;tick(610);}
  if(step==='cama'){app.pos.set(-.75,1.58,4.12);app.player.yaw=Math.PI/2;app.player.pitch=-.18;tick();}
@@ -106,7 +107,7 @@ async function run() {
  }
  tick()
  draw(world,camera)
- return {memorial:world.getObjectByName("Tierra removida y cruz").visible,raidDaylight:app.state.raidDaylight,activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
+ return {drawn:app.hand.visible,memorial:world.getObjectByName("Tierra removida y cruz").visible,raidDaylight:app.state.raidDaylight,activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
  }
  `,
     },
@@ -156,7 +157,8 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="duelo-social"){assert.equal(status.phase,"day");assert.ok(status.memorial);}
+      if(name==="arma-enfundada"){assert.equal(status.phase,"raid");assert.equal(status.drawn,false);}
+      else if(name==="duelo-social"){assert.equal(status.phase,"day");assert.ok(status.memorial);}
       else if(name==="amenaza-dia"){assert.equal(status.phase,"raid");assert.ok(status.raidDaylight);}
       else if(name==="cama"){assert.match(await page.locator("aside").innerText(),/Acostarse/);}
       else if(name==="comal"){assert.match(await page.locator("aside").innerText(),/Voltear/);}
@@ -179,9 +181,9 @@ async function run() {
         assert.equal(status.actor,"Hermano");
       }
       assert.deepEqual(failures,[]);
-      await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
+      await page.screenshot({path:"frames/"+name+(page.viewportSize().width!==960?"-"+page.viewportSize().width:"")+".png",timeout:90000});
     }
-    if(["duelo-social","amenaza-dia","cama","comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
+    if(["arma-enfundada","duelo-social","amenaza-dia","cama","comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -257,6 +259,14 @@ async function run() {
     await fresh(1);await newScene("cama");
     await fresh(1);await newScene("amenaza-dia");
     await fresh(1);await newScene("duelo-social");
+    await fresh(1);await newScene("arma-enfundada");
+    await page.setViewportSize({width:520,height:340});
+    for(const name of ["comal","cama","jacinta-duelo"]){
+      await fresh(1);await newScene(name);
+      const boxes=await page.locator("footer,aside,#cue").evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
+      assert.ok(boxes.every(([l,t,r,b])=>l>=0&&t>=0&&r<=520&&b<=340));
+      await page.screenshot({path:"frames/"+name+"-520.png",timeout:90000});
+    }
   } finally {
     await browser.close();
   }

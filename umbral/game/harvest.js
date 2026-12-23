@@ -223,6 +223,7 @@ export function record(s) {
   if(s.kinAnswer==="truth")lines.push("Jacinta supo de tu boca lo de su hermano.");
   if(s.people.jacinta.memories.some(m=>m.event==="testimony"))lines.push("Jacinta descubrió tu silencio o tu mentira.");
   if(!s.people.jacinta.alive)lines.push("Jacinta no volvió a su casa.");
+  if(s.tortillas.some(t=>t.result==="burnt"))lines.push("Se quemó masa que ya no pudiste recuperar.");
   if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
   if(s.propertyState.doorDamaged)lines.push("La puerta quedó sin tablas.");
   if(s.propertyState.repairs)lines.push("Volviste a componer la puerta.");

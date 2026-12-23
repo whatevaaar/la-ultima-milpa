@@ -17,8 +17,8 @@
     input{width:80px;accent-color:#e4bd83}
     select{background:#281e18;color:#f2e4ce;border:1px solid #76604e}
     header{position:fixed;top:4%;left:4%;white-space:pre-line;min-width:220px;background:#16130feb;border-left:2px solid #b89565;padding:12px 16px;font:14px/1.6 system-ui;color:#fff3df}
-    #interaction{position:fixed;bottom:4%;left:4%;width:min(55vw,570px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
-    #interaction:has(footer:empty){left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;bottom:16%}
+    #interaction{position:fixed;bottom:4%;left:4%;width:min(51vw,520px);display:flex;flex-direction:column;gap:5px;pointer-events:none}
+    #interaction:has(footer:empty){left:50%;transform:translateX(-50%);width:max-content;max-width:88vw;bottom:9%}
     aside{order:1;white-space:pre-line;text-align:left;background:#181512df;border-left:2px solid #d3b18b;padding:8px 13px;font:600 clamp(12px,1.35vw,16px)/1.45 system-ui;color:#f7e7ca;max-width:100%}
     #interaction:has(footer:empty) aside{text-align:center;border-left:0;border-radius:3px}
     footer{order:0;background:#171410ef;border-left:2px solid #b28b59;padding:10px 17px;color:#fff3df;font:clamp(14px,1.65vw,20px)/1.4 Georgia,serif;text-align:left}
@@ -36,9 +36,9 @@
     #reload:empty{display:none}
     #ammo{position:fixed;bottom:4%;right:3%;font:600 14px monospace;text-shadow:0 2px 3px #000;background:#16130fb3;border-radius:2px;padding:5px 8px}
     i{position:fixed;top:50%;left:50%;margin:-2px;width:4px;height:4px;background:#f4e5ce;box-shadow:0 0 3px #000;border-radius:50%}
-    @media(max-width:600px){main{padding:5vh 6vw}header{font-size:12px;min-width:180px}#interaction{width:min(78vw,440px);bottom:3%}footer{padding:8px 12px}#interaction:has(footer:empty){bottom:20%}#ammo{bottom:auto;top:3%;font-size:12px}#reload{bottom:auto;top:11%;font-size:12px}}
+    @media(max-width:600px){main{padding:5vh 6vw}header{font-size:12px;min-width:180px}#interaction{width:min(78vw,440px);bottom:3%}footer{padding:8px 12px}#interaction:has(footer:empty){bottom:10%}#ammo{bottom:auto;top:3%;font-size:12px}#reload{bottom:auto;top:11%;font-size:12px}}
     @media(max-height:430px) and (max-width:650px){#interaction:has(footer:not(:empty)):has(aside:not(:empty)){display:grid;grid-template-columns:1.25fr 1fr;width:92vw;gap:6px;align-items:end}#interaction footer,#interaction aside{padding:6px 9px;font-size:12px}}
-    @media(max-height:430px){main{padding:4vh 6vw}main p{margin:.5em 0}#settings{margin:8px 0}#interaction{bottom:3%;width:min(60vw,480px)}#interaction:has(footer:empty){bottom:18%}}
+    @media(max-height:430px){main{padding:4vh 6vw}main p{margin:.5em 0}#settings{margin:8px 0}#interaction{bottom:3%;width:min(60vw,480px)}#interaction:has(footer:empty){bottom:10%}}
   </style>
   <body>
     <header hidden></header>
@@ -58,7 +58,7 @@
       <details id="controls"><summary>Otros controles</summary>
         <div><b>Q</b> Desenfundar / enfundar · <b>Clic derecho</b> Apuntar · <b>Clic</b> Disparar<br>
         <b>E</b> Usar comal y cama · <b>G</b> Reserva bajo la cama<br>
-        <b>R</b> Recargar/cerrar · <b>→ ↓ ↑</b> Cargar · <b>F</b> Quinqué<br>
+        <b>R</b> Recargar/cerrar · <b>→ ↓ ↑</b> Cargar · <b>F</b> Quinqué (cerca de la mesa)<br>
         <b>Ctrl</b> Agacharse · <b>Shift</b> Correr · <b>Esc</b> Pausa</div>
       </details>
       <div id="settings">

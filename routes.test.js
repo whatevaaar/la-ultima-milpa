@@ -916,3 +916,20 @@ test("Jacinta busca a Tomás al día siguiente y la mentira puede descubrirse an
  assert.ok(g.world.getObjectByName("Tierra removida y cruz").visible);
  assert.equal(g.state.people.jacinta.belief,"dead");
 });
+test("El quinqué se acciona cerca de la mesa; fuera de la casa F no lo enciende",async()=>{
+ const g=await session(1);
+ const lamp=g.world.children.find(o=>o.isPointLight&&o.position.x===-1.57);
+ assert.ok(lamp);assert.equal(lamp.visible,false);
+ g.press("KeyW",48);g.press("KeyF");assert.equal(lamp.visible,false);
+ g.press("KeyS",37);g.press("KeyF");assert.equal(lamp.visible,true);
+ g.press("KeyF");assert.equal(lamp.visible,false);
+});
+test("Una pausa mantiene la masa sin cocinar y desenfundar la abandona una sola vez",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");
+ for(let i=0;i<3;i++)g.press("KeyE");g.tick(30);
+ const elapsed=g.state.cooking.elapsed;
+ g.win.document.exitPointerLock();g.tick(200);assert.equal(g.state.cooking.elapsed,elapsed);
+ g.querySelector("button").onclick();g.press("KeyQ");assert.ok(g.hand.visible);
+ assert.equal(g.state.tortillas.at(-1).result,"abandoned");assert.equal(g.state.cooking,null);
+ assert.equal(g.state.grain,0);assert.equal(g.state.meals,0);
+});
