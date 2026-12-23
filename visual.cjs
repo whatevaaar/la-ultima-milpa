@@ -31,6 +31,17 @@ async function run() {
  }
  function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
+ if(step==='puerta-rota'){
+ app.pos.set(0,1.58,.8);app.player.yaw=0;press('KeyE');press('KeyN');
+ for(let i=0;i<330 && app.state.barricade;i++)tick();
+ app.pos.set(0,1.58,2.6);app.player.pitch=-.36;tick();
+ }
+ if(step==='jacinta-duelo'){
+ press('KeyN');tick(186);const a=app.actors[0];
+ app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);app.player.pitch=Math.atan2(1.16-app.pos.y,Math.hypot(app.pos.x-a.x,app.pos.z-a.z));
+ window.onmousedown({button:0});tick(35);app.pos.set(.32,1.58,.8);app.player.yaw=0;app.player.pitch=0;tick();
+ }
+ if(step==='reloj'){window.onkeydown({code:'Tab',preventDefault(){}});tick()}
  if(step==='primer-encuentro'){
  press('KeyN');tick(185)
  }
@@ -104,7 +115,7 @@ async function run() {
   });
   try {
     const page = await browser.newPage({
-      viewport: { width: 960, height: 540 },
+      viewport: { width: Number(process.env.WIDTH || 960), height: Number(process.env.HEIGHT || 540) },
     });
     const failures = [];
     page.on("pageerror", (e) => failures.push(e.message));
@@ -139,7 +150,17 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="barricada"){
+      if(name==="puerta-rota"){
+        assert.ok(await page.evaluate(()=>window.capture("puerta-rota-recheck")).then(s=>!s.bar));
+      }else if(name==="jacinta-duelo"){
+        assert.equal(status.phase,"night");assert.match(await page.locator("aside").innerText(),/Decir la verdad/);
+        const dialog=await page.locator("footer").boundingBox(),choices=await page.locator("aside").boundingBox();
+        assert.ok(dialog.y+dialog.height<=choices.y || dialog.x+dialog.width<=choices.x);
+        assert.ok(dialog.y>page.viewportSize().height*.48);
+      }else if(name==="reloj"){
+        assert.equal(status.phase,"day");
+        assert.match(await page.locator("header").innerText(),/Mañana/);
+      }else if(name==="barricada"){
         assert.ok(status.bar);
         assert.match(await page.locator("aside").innerText(),/Quitar las tablas/);
       }else{
@@ -148,9 +169,9 @@ async function run() {
         assert.equal(status.actor,"Hermano");
       }
       assert.deepEqual(failures,[]);
-      await page.screenshot({path:"frames/"+name+".png",timeout:90000});
+      await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
     }
-    if(["barricada","primer-encuentro"].includes(process.env.FRAME)){
+    if(["barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -219,6 +240,9 @@ async function run() {
     await newScene("primer-encuentro");
     await fresh(1);
     await newScene("barricada");
+    await fresh(1);await newScene("reloj");
+    await fresh(1);await newScene("jacinta-duelo");
+    await fresh(1);await newScene("puerta-rota");
   } finally {
     await browser.close();
   }

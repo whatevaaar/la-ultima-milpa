@@ -1,8 +1,10 @@
+import { needsKinAnswer } from "./characters.js";
 // Dialogue describes what people want and know. It never includes controls,
 // interpretation, or the mechanics of a transaction.
 const names=["Jacinta","Tomás","Luz"];
 export function neighborSpeech(s){
   const i=s.day-1, speaker=names[i];
+  if(s.people[speaker.toLowerCase().replace("á","a")].fear>=2)return {speaker,line:"No te acerques. Ya sé lo que pasó."};
   if(s.gifts.includes(s.day))return {speaker,line:[
     "Gracias. Vi a mi hermano por la cuesta. Anda con una pistola. No le abras si viene bravo.",
     "Te dejé dos tiros en el baúl. No traigo más.",
@@ -20,6 +22,7 @@ export function neighborSpeech(s){
 export function nightSpeech(s){
   if(s.reply)return {speaker:s.night==="water"?"Jacinta":"Tomás",line:s.reply};
   if(s.night==="quiet")return null;
+  if(needsKinAnswer(s))return {speaker:"Jacinta",line:"¿Dónde quedó mi hermano? Dime nomás dónde está."};
   if(s.night==="water")return {speaker:"Jacinta",line:s.killedKin
     ? "¿Dónde quedó mi hermano? Dime nomás dónde está."
     : "Abre tantito. Me urge agua, el niño está ardiendo."};

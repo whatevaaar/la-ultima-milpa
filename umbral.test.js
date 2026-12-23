@@ -304,3 +304,92 @@ test("El mismo origen produce distinta presión por la conducta y no por azar op
  assert.equal(encounterPlan({...s,shots:1},1).count,2);
  assert.deepEqual(encounterPlan(s,1),encounterPlan(s,1));
 });
+
+import { createEncounter, intervene, encounterLine } from "./umbral/game/encounter.js";
+test("La palabra y bajar el arma compran tiempo una sola vez; perdonar exige una herida",()=>{
+ const v=createEncounter(9);v.called=true;v.grace=3;
+ const near={near:true,drawn:true,wounded:false,alone:true};
+ assert.equal(intervene(v,"ask",near),"ask");
+ assert.equal(v.grace,6);assert.match(encounterLine(v,1),/hermana/);
+ assert.equal(intervene(v,"ask",near),"");
+ assert.equal(intervene(v,"lower",near),"");
+ assert.equal(intervene(v,"lower",{...near,drawn:false}),"lower");
+ assert.equal(v.grace,10);
+ assert.equal(intervene(v,"mercy",{...near,drawn:false}),"");
+ v.fired=true;
+ assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"mercy");
+ assert.equal(v.intent,"withdraw");
+ assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"");
+});
+
+import { daylightLabel, spendDaylight, startDay } from "./umbral/game/clock.js";
+test("El reloj único sólo gasta luz en compromisos y conserva el saldo si no alcanza",()=>{
+ const s=season();assert.equal(daylightLabel(s.light),"Mañana");
+ assert.ok(spendDaylight(s,2));assert.equal(daylightLabel(s.light),"Mediodía");
+ assert.ok(!spendDaylight(s,5));assert.equal(s.light,4);
+ assert.ok(spendDaylight(s,4));assert.equal(daylightLabel(s.light),"Crepúsculo");
+ assert.equal(startDay(2),4);assert.equal(startDay(10),0);
+});
+
+import { kinOutcome, answerKin, advancePeople, harmCharacter, kinRevisit, kinRevisitLine, needsKinAnswer } from "./umbral/game/characters.js";
+test("La verdad no se confunde con una mentira; testimonios del tercer día cambian la relación",()=>{
+ const a=season();a.phase="night";a.night="water";kinOutcome(a,"dead");
+ assert.ok(needsKinAnswer(a));assert.ok(answerKin(a,"lie"));
+ assert.equal(a.people.jacinta.belief,"left");assert.equal(a.people.hermano.alive,false);
+ a.day=3;advancePeople(a);assert.equal(a.people.jacinta.belief,"dead");
+ assert.ok(kinRevisit(a));assert.match(kinRevisitLine(a),/Tomás/);
+ assert.ok(a.people.jacinta.resentment>=3);
+ assert.ok(harmCharacter(a,"jacinta"));assert.ok(!harmCharacter(a,"jacinta"));
+ assert.ok(!kinRevisit(a));assert.equal(a.people.tomas.fear,2);
+});
+
+import { breakDoor, registerMark } from "./umbral/game/property-state.js";
+test("El deterioro de la puerta queda tras anochecer y repararla recupera sólo una tabla",()=>{
+ const s=season();assert.ok(act(s,"bar"));assert.equal(s.boards,0);
+ assert.ok(breakDoor(s));assert.ok(!breakDoor(s));
+ assert.ok(s.propertyState.doorDamaged);assert.ok(act(s,"repair"));
+ assert.equal(s.boards,1);assert.ok(!act(s,"repair"));
+ assert.equal(s.propertyState.repairs,1);
+ for(let i=0;i<40;i++)registerMark(s);
+ assert.equal(s.propertyState.marks,32);
+});
+
+import { daylightHUD, earlyHint } from "./umbral/game/ui.js";
+test("El indicador diurno informa sin abrir inventario y la ayuda se retira al empezar",()=>{
+ const s=season();assert.match(daylightHUD(s),/6 h/);
+ assert.match(earlyHint(s,1,""),/WASD/);assert.equal(earlyHint(s,1,"pick"),"");
+ assert.equal(earlyHint(s,15,""),"");s.phase="raid";assert.equal(daylightHUD(s),"");
+});
+
+test("Un testigo ausente no revela por arte de magia la muerte",()=>{
+ const a=season();a.phase="night";a.night="water";kinOutcome(a,"dead");
+ answerKin(a,"lie");harmCharacter(a,"tomas");a.day=3;advancePeople(a);
+ assert.equal(a.people.jacinta.belief,"left");assert.ok(!kinRevisit(a));
+ const b=season();b.phase="night";b.night="water";kinOutcome(b,"wounded");
+ assert.ok(answerKin(b,"truth"));assert.match(b.reply,/heriste/);
+ b.day=3;assert.ok(kinRevisit(b));assert.match(kinRevisitLine(b),/No he dormido/);
+});
+test("Bajar el arma permite desescalar una amenaza que todavía no ha terminado en disparo",()=>{
+ const v=createEncounter();Object.assign(v,{called:true,threatened:true,grace:0});
+ const ctx={near:true,drawn:false,wounded:false,alone:true};
+ assert.equal(intervene(v,"lower",ctx),"lower");assert.equal(v.threatened,false);
+ assert.ok(v.grace>0);assert.equal(intervene(v,"lower",ctx),"");
+ const shot=createEncounter();Object.assign(shot,{called:true,fired:true,threatened:true});
+ assert.equal(intervene(shot,"lower",ctx),"");
+});
+
+import { routineGoal, advanceRoutine } from "./umbral/game/routines.js";
+test("Una vecina con miedo se retira sin teletransportarse ni reaparecer si murió",()=>{
+ const s=season(),p=s.people.jacinta,pos={x:-2.8,z:-2.5};
+ assert.deepEqual(routineGoal(p,1,[-2.8,-2.5]),[-2.8,-2.5]);
+ p.fear=2;const goal=routineGoal(p,1,[-2.8,-2.5]);
+ advanceRoutine(pos,goal,1);assert.ok(pos.x< -2.8);assert.ok(pos.x>goal[0]);
+ advanceRoutine(pos,goal,20);assert.ok(Math.abs(pos.x-goal[0])<.01);
+ p.alive=false;assert.equal(routineGoal(p,1,goal),null);
+});
+test("Atacar a una civil cierra favores posteriores; una mazorca no compra el perdón",()=>{
+ const s=season();harmCharacter(s,"jacinta");s.day=2;s.grain=2;
+ assert.ok(!act(s,"give"));assert.equal(s.grain,2);
+ s.day=3;s.gifts.push(3);s.phase="raid";
+ assert.ok(!tributeOptions(s).includes("luz"));
+});

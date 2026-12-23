@@ -105,24 +105,7 @@ export function bearing(a, x, z, dt) {
   a.yaw += Math.max(-dt * 4, Math.min(dt * 4, delta));
 }
 
-// A visitor must get within speaking distance before a bargain is possible.
-export function conversation(raid, actors, dt, warned, detected, player) {
-  if (
-    !raid.called &&
-    actors.some((a) => !a.dead && ((a.z >= -3.9 && a.z < 0 && Math.abs(a.x) < 2) || (player && Math.hypot(a.x-player.x,a.z-player.z)<2.5)))
-  ) {
-    raid.called = true;
-    raid.grace = warned ? 12 : raid.maxGrace ?? 7;
-  }
-  if (raid.called) raid.grace = Math.max(0, raid.grace - dt);
-  const hostile = raid.fired || raid.threatened || (raid.called && raid.grace === 0);
-  raid.quiet = detected || !hostile ? 0 : raid.quiet + dt;
-  return {
-    hostile,
-    canTrade: raid.called && !raid.fired && !raid.threatened && raid.grace>0,
-    hidden: raid.quiet > 17,
-  };
-}
+export { conversation } from "./encounter.js";
 
 // A sound fixes a location once. Moving quietly afterwards leaves it behind.
 const ranges = { shot: 24, run: 9, drum: 5 };
