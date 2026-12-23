@@ -408,11 +408,12 @@ export function createGame(window, backend, effects) {
     call = "HOMBRE · " + place + " — " + line;
     callUntil = time + 1.9;
   }
-  let ammoUntil = 0, mealUntil=-1;
+  let ammoUntil = 0, mealUntil=-1, priorCookingView=null;
   function cookFeedback(result){
     if(!result)return;
     if(["cooked","raw","burnt","abandoned"].includes(result)){
       mealUntil=time+4;property.update(state);dough.visible=false;
+      if(priorCookingView){Object.assign(player,priorCookingView);priorCookingView=null;}
       fx.layer(result==="burnt"?1800:560,0,.2,.35);
     }else fx.layer(result==="flip"?1100:750,-.2,.17,.13);
   }
@@ -501,6 +502,7 @@ export function createGame(window, backend, effects) {
       -Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz > distance * 0.9
     );
   }
+  function atBed(){return Math.hypot(pos.x+1.85,pos.z-4.12)<1.45;}
   function station() {
     if (state.phase === "night") {
       if(needsKinAnswer(state) && Math.hypot(pos.x-.32,pos.z+1.35)<2.8)return ["kin","H · Decir la verdad\nV · Mentir\nG · Callar"];
@@ -509,7 +511,7 @@ export function createGame(window, backend, effects) {
           return ["", "No queda agua"];
         return ["answer", "E · " + nightOffer(state)];
       }
-      return Math.hypot(pos.x+1.85,pos.z-4.12)<2 ? ["wake","E · Descansar"] : ["",""];
+      return atBed() ? ["wake","E · Dormir hasta el alba"] : ["",""];
     }
     if(kinRevisit(state) && lookingAt(-2.8,1.9))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
     if (pos.z > 0) {
@@ -519,10 +521,12 @@ export function createGame(window, backend, effects) {
       if(state.ammoGift && Math.hypot(pos.x-1.45,pos.z-1.76)<1.6)return ["claim","E · Recoger los dos cartuchos"];
       if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
         return ["alarm", "E · Colgar latas en la salida trasera"];
-      if (Math.hypot(pos.x + 1.85, pos.z - 4.12) < 1.45)
-        return state.cache
-          ? ["recover", "E · Recuperar maíz oculto"]
-          : ["hide", "E · Ocultar una mazorca bajo la cama"];
+      if(atBed()){
+        const cacheAction=state.cache?"recover":"hide";
+        const cacheLabel=state.cache?"Recuperar maíz oculto":"Ocultar mazorca bajo la cama";
+        const available=reason(state,cacheAction);
+        return ["sleep","E · Acostarse"+(available?"":"\nG · "+cacheLabel)];
+      }
       if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
         return [
           "eat",
@@ -578,21 +582,17 @@ export function createGame(window, backend, effects) {
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    cue.textContent=state.phase==="day" && state.light===0?(pos.z>0?"N · Anochecer":"Sin luz para labores · vuelve a casa"):earlyHint(state,time,action);
+    cue.textContent=state.phase==="day" && state.light===0?"Sin luz para labores · descansa en la cama":earlyHint(state,time,action);
   }
   function interact(code) {
     const action =
       station()[0]==="revisit" && code==="KeyH" ? "apology" :
       station()[0]==="kin" && ["KeyH","KeyV","KeyG"].includes(code) ? ({KeyH:"truth",KeyV:"lie",KeyG:"silence"})[code] :
-      code === "KeyN" && pos.z > 0
-        ? state.phase === "night"
-          ? "wake"
-          : "sleep"
-        : code === "KeyE"
+      code === "KeyG" && state.phase==="day" && atBed() ? (state.cache?"recover":"hide") : code === "KeyE"
           ? station()[0]
           : code==="KeyV" && state.phase==="day" && station()[0]==="give" ? "decline" : "";
     if (!act(state, action)) return;
-    if(action==="eat"){player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
+    if(action==="eat"){priorCookingView={...player};player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
     if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
     else if (action === "sleep" && state.night && state.night !== "quiet")
       fx.layer(275, -0.28, 0.66, 0.37);

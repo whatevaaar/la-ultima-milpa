@@ -71,7 +71,7 @@ export function reason(s, a) {
   if(a==="repair"&&!s.propertyState.doorDamaged)return "La puerta está entera";
   if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
-  if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
+  if (s.light < hours[a]) return "Falta luz · Descansa en la cama";
   if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
     return "No llevas maíz · " + s.field + " en la milpa";
   if (["plant", "eat"].includes(a) && !s.water)

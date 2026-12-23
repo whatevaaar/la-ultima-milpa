@@ -55,7 +55,10 @@ async function smoke() {
     await page.getByText(/Se está dorando/).waitFor();
     await page.keyboard.press("e");
     await page.getByText(/Tortilla cocida/).waitFor();
-    await page.keyboard.press("n");
+    await page.keyboard.down("s");
+    await page.waitForTimeout(700);await page.keyboard.up("s");
+    await walkUntil("a", "Acostarse");
+    await page.keyboard.press("e");
     await page.locator("footer[data-speaker=\"Hombre del patio\"]").waitFor();
     await page.screenshot({ path: "raid.jpg" });
     // A remote E or N is no longer a safe way to bypass an encounter.

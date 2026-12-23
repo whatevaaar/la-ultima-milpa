@@ -29,23 +29,25 @@ async function run() {
  if(document.querySelector('aside').textContent.includes('Entregar'))press('KeyE')
  }
  }
+ function rest(){if(app.hand.visible)press('KeyQ');app.pos.set(-.75,1.58,4.12);app.player.yaw=0;app.player.pitch=-.065;press('KeyE');}
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
- function nightFixture(){app.state.grain++;press('KeyN');bargain()}
+ function nightFixture(){app.state.grain++;rest();bargain()}
  window.capture=async step=>{
+ if(step==='cama'){app.pos.set(-.75,1.58,4.12);app.player.yaw=Math.PI/2;app.player.pitch=-.18;tick();}
  if(step==='comal'){app.state.grain=1;app.pos.set(0,1.58,2.7);press('KeyE');for(let i=0;i<3;i++)press('KeyE');tick(60);}
  if(step==='puerta-rota'){
- app.pos.set(0,1.58,.8);app.player.yaw=0;press('KeyE');press('KeyN');
+ app.pos.set(0,1.58,.8);app.player.yaw=0;press('KeyE');rest();
  for(let i=0;i<330 && app.state.barricade;i++)tick();
  app.pos.set(0,1.58,2.6);app.player.pitch=-.36;tick();
  }
  if(step==='jacinta-duelo'){
- press('KeyN');press('KeyQ');tick(186);const a=app.actors[0];
+ rest();press('KeyQ');tick(186);const a=app.actors[0];
  app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);app.player.pitch=Math.atan2(1.16-app.pos.y,Math.hypot(app.pos.x-a.x,app.pos.z-a.z));
  window.onmousedown({button:0});tick(35);press('KeyQ');app.pos.set(.32,1.58,.8);app.player.yaw=0;app.player.pitch=0;tick();
  }
  if(step==='reloj'){window.onkeydown({code:'Tab',preventDefault(){}});tick()}
  if(step==='primer-encuentro'){
- press('KeyN');press('KeyQ');tick(185)
+ rest();press('KeyQ');tick(185)
  }
  if(step==='barricada'){
  app.pos.set(0,1.58,1.2);app.player.yaw=0;press('KeyE');app.pos.set(0,1.58,2.7);tick()
@@ -69,13 +71,13 @@ async function run() {
  press('KeyS',51);press('KeyE');nightFixture();press('KeyW',27);app.player.pitch=-.18;tick(14)
  }
  if(step==='luz'){
- press('KeyE');cook();press('KeyN');nightFixture();press('KeyE')
+ press('KeyE');cook();rest();nightFixture();rest()
  press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
  if(step==='noche'){
  app.player.yaw=Math.PI/2;press('KeyS',10);app.player.yaw=0
- press('KeyS',43);press('KeyN');press('KeyQ');tick(150)
+ press('KeyS',43);rest();press('KeyQ');tick(150)
  }
  if(step==='paso'){tick(14)}
  if(step==='trato'){
@@ -97,7 +99,7 @@ async function run() {
  }
  if(step==='noche-sin-agua'){nightFixture();app.pos.set(0,1.58,.8);app.player.pitch=-.12}
  if(step==='siembra-seca'){
- press('KeyN');app.pos.set(1.75,1.58,-3.15);
+ rest();app.pos.set(1.75,1.58,-3.15);
  app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
  }
  tick()
@@ -152,7 +154,8 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="comal"){assert.match(await page.locator("aside").innerText(),/Voltear/);}
+      if(name==="cama"){assert.match(await page.locator("aside").innerText(),/Acostarse/);}
+      else if(name==="comal"){assert.match(await page.locator("aside").innerText(),/Voltear/);}
       else if(name==="puerta-rota"){
         assert.ok(await page.evaluate(()=>window.capture("puerta-rota-recheck")).then(s=>!s.bar));
       }else if(name==="jacinta-duelo"){
@@ -174,7 +177,7 @@ async function run() {
       assert.deepEqual(failures,[]);
       await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
     }
-    if(["comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
+    if(["cama","comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -247,6 +250,7 @@ async function run() {
     await fresh(1);await newScene("jacinta-duelo");
     await fresh(1);await newScene("puerta-rota");
     await fresh(1);await newScene("comal");
+    await fresh(1);await newScene("cama");
   } finally {
     await browser.close();
   }
