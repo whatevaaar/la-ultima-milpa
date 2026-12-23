@@ -23,3 +23,9 @@ Los tests de simulación comprueban rutas, interrupción de puntería y opciones
 Al llegar la redada, escucha los pasos. La petición llega al acercarse el primer visitante. Si disparas se interrumpe el trato. Si te ven buscarán tu última posición conocida. Correr, abrir el tambor o disparar puede revelar el lugar desde donde salió el sonido. Si te pierden el tiempo suficiente, abandonan la búsqueda.
 
 La luz direccional proyecta sombras. El quinqué afecta a la detección dentro de la casa. Una pared corta la línea de visión aun si el visitante ya levantó el arma. El disparo de un visitante ilumina su posición y puede hacer que busque cobertura.
+
+## Regresión de escenas
+
+- `npm test` ejecuta la simulación de las rutas completas con cámara, geometría, eventos de entrada e intersecciones de Three.js. Sustituye el navegador, los píxeles y el audio.
+- `browser.cjs` comprueba la compilación publicada localmente, desde la captura del puntero hasta el desenlace y un fallo de carga.
+- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar cuatro momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.

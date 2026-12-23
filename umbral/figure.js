@@ -41,3 +41,86 @@ export function pose(a, dt, distance) {
   a.body.position.set(a.x, Math.abs(swing) * 0.083, a.z);
   a.body.rotation.y = a.yaw;
 }
+
+// Three neighbours use different silhouettes. Only the raid keeps the dark wide brim.
+export function wardrobe(M, body, shape, tube) {
+  const [brim, crown] = body.children.slice(7, 9);
+  const moustache = body.children[15];
+  const coat = body.children[4];
+  const oval = new M.SphereGeometry(1, 10, 8);
+  const face = body.children[5];
+  face.geometry = oval;
+  face.scale.set(0.192, 0.225, 0.186);
+  coat.geometry = new M.CylinderGeometry(0.34, 0.275, 1, 9);
+  coat.scale.set(0.97, 0.85, 0.67);
+  const wrap = shape(
+    body,
+    0x922e26,
+    0,
+    1.38,
+    -0.024,
+    0.39,
+    0.28,
+    0.24,
+    new M.CylinderGeometry(0.58, 1, 1, 10),
+  );
+  const skirt = shape(
+    body,
+    0x492635,
+    0,
+    0.56,
+    0,
+    0.35,
+    0.91,
+    0.31,
+    new M.CylinderGeometry(0.68, 1, 1, 10),
+  );
+  const braid = shape(
+    body,
+    0x21171a,
+    -0.166,
+    1.43,
+    0.177,
+    0.046,
+    0.59,
+    0.046,
+    tube,
+  );
+  const knot = shape(
+    body,
+    0x21171a,
+    0,
+    1.78,
+    -0.104,
+    0.212,
+    0.164,
+    0.184,
+    oval,
+  );
+  const satchel = shape(body, 0xb17b4a, 0.27, 0.96, 0.17, 0.22, 0.27, 0.135);
+  const strap = shape(body, 0x936138, 0.052, 1.28, 0.216, 0.074, 0.758, 0.034);
+  strap.rotation.z = 0.59;
+  const hatband = shape(body, 0x3b2120, 0, 1.88, 0, 0.235, 0.048, 0.235, tube);
+  const straw = new M.MeshStandardMaterial({ color: 0xc2985e });
+  const felt = brim.material;
+  const clothing = [0x982f24, 0x394d53, 0x716837].map(
+    (color) => new M.MeshStandardMaterial({ color }),
+  );
+  const dark = coat.material;
+  return (day) => {
+    const jacinta = day === 1,
+      tomas = day === 2,
+      luz = day === 3;
+    wrap.visible = skirt.visible = jacinta || luz;
+    wrap.material = clothing[luz ? 2 : 0];
+    braid.visible = luz;
+    knot.visible = jacinta || luz;
+    satchel.visible = strap.visible = luz || day === 0;
+    brim.visible = crown.visible = hatband.visible = tomas || day === 0;
+    brim.material = crown.material = tomas ? straw : felt;
+    brim.scale.y = tomas ? 0.031 : 0.056;
+    moustache.visible = tomas || day === 0;
+    coat.material = day ? clothing[day - 1] : dark;
+    body.scale.setScalar(jacinta ? 0.92 : luz ? 0.97 : 1);
+  };
+}

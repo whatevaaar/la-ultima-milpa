@@ -1,0 +1,102 @@
+// Render selected frames with the real Three renderer. The test driver is built in memory only.
+const { chromium } = require("playwright");
+const { build } = require("esbuild");
+const fs = require("node:fs");
+const assert = require("node:assert/strict");
+async function run() {
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+ import {createGame} from './umbral/patio.js'
+ import {WebGPURenderer} from 'three/webgpu'
+ const renderer=new WebGPURenderer({forceWebGL:true})
+ let frame
+ renderer.setAnimationLoop=fn=>{frame=fn}
+ const draw=renderer.render.bind(renderer)
+ renderer.render=(world,camera)=>world.updateMatrixWorld(true)
+ const app=createGame(window,renderer,{update(){},layer(){}})
+ await app.ready
+ const {world,camera}=app
+ let now=performance.now()
+ function tick(n=1){while(n-->0)frame(now+=33)}
+ function press(code,n){window.onkeydown({code});tick(n);window.onkeyup({code})}
+ window.capture=async step=>{
+ if(step==='jacinta'){
+ press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
+ }
+ if(step==='noche'){
+ app.player.yaw=0;press('KeyE');press('KeyE');press('KeyS',36);press('KeyE')
+ press('KeyN');press('KeyE');press('KeyN');press('KeyE');press('KeyN');tick(150)
+ }
+ if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
+ tick()
+ draw(world,camera)
+ return {phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
+ }
+ `,
+    },
+    bundle: true,
+    minify: true,
+    format: "esm",
+    write: false,
+  });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROME,
+    args: ["--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
+  });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 960, height: 540 },
+    });
+    const failures = [];
+    page.on("pageerror", (e) => failures.push(e.message));
+    await page.route("**/*", (r) =>
+      r.request().url().endsWith("juego.js")
+        ? r.fulfill({
+            contentType: "application/javascript",
+            body: Buffer.from(outputFiles[0].contents),
+          })
+        : r.fulfill({
+            contentType: "text/html",
+            body: fs.readFileSync("index.html"),
+          }),
+    );
+    await page.goto("http://localhost/?seed=5", {
+      waitUntil: "commit",
+      timeout: 70000,
+    });
+    await page.waitForFunction(
+      () => typeof window.capture === "function",
+      null,
+      { timeout: 70000 },
+    );
+    await page.getByText("ENTRAR", { exact: true }).click();
+    await page.waitForFunction(() => document.pointerLockElement !== null);
+    fs.mkdirSync("frames", { recursive: true });
+    for (const name of ["casa", "jacinta", "noche", "tambor"]) {
+      const status = await page.evaluate((n) => window.capture(n), name);
+      console.log(name, status);
+      assert.equal(
+        status.phase,
+        ["noche", "tambor"].includes(name) ? "raid" : "day",
+      );
+      if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
+      if (name === "jacinta")
+        assert.match(await page.locator("footer").innerText(), /JACINTA/);
+      assert.equal(status.field, status.phase === "day" ? 5 : 3);
+      assert.deepEqual(failures, []);
+      if (name === "tambor") assert.ok(status.round);
+      await page.screenshot({
+        timeout: 90000,
+        path: "frames/" + name + ".png",
+      });
+    }
+  } finally {
+    await browser.close();
+  }
+}
+run().catch((e) => {
+  console.error(e);
+  process.exitCode = 1;
+});

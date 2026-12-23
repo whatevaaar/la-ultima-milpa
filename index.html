@@ -139,6 +139,58 @@
         font-size: 15px;
       }
     }
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse at center,
+        transparent 53%,
+        #130b0744 100%
+      );
+      z-index: -1;
+    }
+    header,
+    aside,
+    footer {
+      background: linear-gradient(
+        90deg,
+        transparent,
+        #140d09d9 9% 91%,
+        transparent
+      );
+      padding: 7px 25px;
+      border-radius: 0;
+    }
+    header {
+      font: clamp(11px, 1.05vw, 16px) monospace;
+      white-space: pre-wrap;
+      letter-spacing: 0.025em;
+    }
+    aside {
+      top: 11%;
+      font-size: clamp(14px, 1.24vw, 20px);
+    }
+    footer {
+      bottom: 8%;
+      font-size: clamp(15px, 1.4vw, 22px);
+    }
+    @media (max-height: 430px) {
+      header {
+        top: 0;
+      }
+      aside {
+        top: 12%;
+      }
+      footer {
+        bottom: 9%;
+      }
+      span {
+        font-size: 13px;
+        bottom: 2%;
+      }
+    }
   </style>
   <body>
     <header hidden></header>

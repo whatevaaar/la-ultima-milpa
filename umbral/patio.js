@@ -1,4 +1,4 @@
-import { rig, pose } from "./figure.js";
+import { rig, pose, wardrobe } from "./figure.js";
 import {
   conversation,
   sees,
@@ -9,7 +9,8 @@ import {
 } from "./game/search.js";
 import { season, neighbors, act, settle } from "./game/harvest.js";
 import * as M from "three/webgpu";
-import { positionWorld, sin, float, color as rgb } from "three/tsl";
+import { materialFactory } from "./print.js";
+import { corn, interior, dryLand } from "./details.js";
 import {
   createGun,
   fireRound,
@@ -27,926 +28,982 @@ import { blocked, patrol, advance, offer, randomStream } from "./game/raid.js";
 import { landscape } from "./audio.js";
 import { furnish, batchHouse } from "./home.js";
 import { T } from "./config/constants.js";
-const $ = (s) => document.querySelector(s),
-  button = $("button"),
-  menu = $("main"),
-  notice = $("aside"),
-  voice = $("footer");
-const fallback = location.hash === "#webgl";
-const renderer = new M.WebGPURenderer({ forceWebGL: fallback }),
-  world = new M.Scene(),
-  camera = new M.PerspectiveCamera(65, 1, 0.012, 100);
-document.body.append(renderer.domElement);
-world.add(camera);
-world.background = new M.Color(0x233455);
-world.fog = new M.FogExp2(0x243554, 0.038);
-const seed =
-  Number(
-    new URLSearchParams(location.search).get("seed") ??
-      crypto.getRandomValues(new Uint32Array(1))[0],
-  ) >>> 0;
-const roll = randomStream(seed ^ 317);
-const flash = new M.PointLight(0xffa559, 0, 6);
-camera.add(flash);
-let fx,
-  noiseTime = -1,
-  focus = false,
-  foot = 0;
-function resize() {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(
-    Math.min(innerWidth, Number($("#quality").value)),
-    Math.min(innerWidth, Number($("#quality").value)) / camera.aspect,
-    false,
-  );
-}
-onresize = resize;
-resize();
-const ink = sin(
-  positionWorld.x
-    .mul(94)
-    .add(positionWorld.y.mul(112))
-    .add(positionWorld.z.mul(88))
-    .add(sin(positionWorld.y.mul(26)))
-    .add(sin(positionWorld.z.mul(11).add(positionWorld.x.mul(19))).mul(2.5)),
-).smoothstep(0.52, 0.7);
-const materials = new Map(),
-  cube = new M.BoxGeometry(),
-  tube = new M.CylinderGeometry(1, 1, 1, 12);
-function shape(parent, color, x, y, z, w, h, d, geo = cube) {
-  if (!materials.has(color)) {
-    const mat = new M.MeshStandardNodeMaterial({ color });
-    mat.colorNode = M.ColorManagement.enabled
-      ? float(1).sub(ink.mul(0.26)).mul(rgb(color))
-      : null;
-    materials.set(color, mat);
+export function createGame(window, backend, effects) {
+  const { document, location } = window;
+  const $ = (s) => document.querySelector(s),
+    button = $("button"),
+    menu = $("main"),
+    notice = $("aside"),
+    voice = $("footer");
+  const fallback = location.hash === "#webgl";
+  const renderer = backend ?? new M.WebGPURenderer({ forceWebGL: fallback }),
+    world = new M.Scene(),
+    camera = new M.PerspectiveCamera(65, 1, 0.012, 100);
+  document.body.append(renderer.domElement);
+  world.add(camera);
+  world.background = new M.Color(0x233455);
+  world.fog = new M.FogExp2(0x243554, 0.038);
+  const seed =
+    Number(
+      new URLSearchParams(location.search).get("seed") ??
+        crypto.getRandomValues(new Uint32Array(1))[0],
+    ) >>> 0;
+  const roll = randomStream(seed ^ 317);
+  const flash = new M.PointLight(0xffa559, 0, 6);
+  camera.add(flash);
+  let fx = effects,
+    noiseTime = -1,
+    focus = false,
+    foot = 0;
+  function resize() {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(
+      Math.min(window.innerWidth, Number($("#quality").value)),
+      Math.min(window.innerWidth, Number($("#quality").value)) / camera.aspect,
+      false,
+    );
   }
-  const obj = new M.Mesh(geo, materials.get(color));
-  obj.position.set(x, y, z);
-  obj.scale.set(w, h, d);
-  parent.add(obj);
-  return obj;
-}
-function group(parent, x, y, z) {
-  const o = new M.Group();
-  parent.add(o);
-  o.position.set(x, y, z);
-  return o;
-}
-const wood = 0x80432a,
-  adobe = 0xd7a577,
-  iron = 0x514747,
-  gold = 0xffb736,
-  solid = [];
-function wall(...args) {
-  const obj = shape(world, ...args);
-  solid.push(obj);
-  return obj;
-}
-shape(world, 0x67524a, 0, -0.06, -4, 60, 0.12, 60);
-for (const side of [-1, 1]) {
-  wall(adobe, side * 2.5, 1.6, 0, 2.8, 3.2, 0.42);
-  wall(adobe, side * 4, 1.6, 2.6, 0.25, 3.2, 5.6);
-  wall(wood, side * 1.1, 1.4, 0, 0.18, 2.8, 0.55);
-  wall(adobe, side * 4.6, 0.65, -5, 5, 1.3, 0.5);
-  for (let j = 0; j < 6; j++) shape(world, wood, side * 2, 3, j, 4, 0.28, 0.24);
-}
+  window.onresize = resize;
+  resize();
+  const material = materialFactory();
+  const materials = new Map(),
+    cube = new M.BoxGeometry(),
+    tube = new M.CylinderGeometry(1, 1, 1, 12);
+  function shape(parent, color, x, y, z, w, h, d, geo = cube) {
+    if (!materials.has(color)) {
+      materials.set(color, material(color));
+    }
+    const obj = new M.Mesh(geo, materials.get(color));
+    obj.position.set(x, y, z);
+    obj.scale.set(w, h, d);
+    parent.add(obj);
+    return obj;
+  }
+  function group(parent, x, y, z) {
+    const o = new M.Group();
+    parent.add(o);
+    o.position.set(x, y, z);
+    return o;
+  }
+  const wood = 0x80432a,
+    adobe = 0xd7a577,
+    iron = 0x514747,
+    gold = 0xffb736,
+    solid = [];
+  function wall(...args) {
+    const obj = shape(world, ...args);
+    solid.push(obj);
+    return obj;
+  }
+  shape(world, 0x67524a, 0, -0.06, -4, 60, 0.12, 60);
+  for (const side of [-1, 1]) {
+    wall(adobe, side * 2.5, 1.6, 0, 2.8, 3.2, 0.42);
+    wall(adobe, side * 4, 1.6, 2.6, 0.25, 3.2, 5.6);
+    wall(wood, side * 1.1, 1.4, 0, 0.18, 2.8, 0.55);
+    wall(adobe, side * 4.6, 0.65, -5, 5, 1.3, 0.5);
+    for (let j = 0; j < 6; j++)
+      shape(world, wood, side * 2, 3, j, 4, 0.28, 0.24);
+  }
 
-wall(wood, 0, 2.85, 0, 8, 0.6, 0.55);
-shape(world, wood, 0, 3.2, 2.6, 8, 0.15, 5.5);
-for (let j = 0; j < 6; j++)
-  wall(
-    j % 2 ? 0x246964 : 0x387975,
-    -1.24,
-    1.3,
-    0.32 + j * 0.32,
-    0.12,
-    2.6,
-    0.31,
-  );
-for (const y of [0.36, 2.2]) wall(wood, -1.15, y, 1.12, 0.08, 0.14, 1.85);
-wall(wood, -1.88, 0.46, 2.47, 1.84, 0.92, 0.83);
-const meal = shape(world, 0xffd584, -1.15, 0.94, 2.47, 0.18, 0.018, 0.18, tube);
-const lamp = new M.PointLight(0xff963e, 12, 7);
-lamp.position.set(-1.57, 1.29, 2.28);
-world.add(lamp);
-const flame = shape(world, gold, -1.57, 1.26, 2.28, 0.065, 0.29, 0.065, tube);
-flame.material = new M.MeshBasicMaterial({ color: 0xffeb99 });
-for (const y of [1.08, 1.45])
-  shape(world, iron, -1.57, y, 2.28, 0.13, 0.08, 0.13, tube);
-world.add(new M.HemisphereLight(0xbad8ff, 0x63527c, 0.84));
-const light = new M.DirectionalLight(0xb9dfff, 2);
-light.position.set(5, 6, -8);
-world.add(light);
-renderer.shadowMap.enabled = true;
-light.castShadow = true;
-light.shadow.mapSize.set(1024, 1024);
-Object.assign(light.shadow.camera, {
-  left: -10,
-  right: 10,
-  bottom: -10,
-  top: 10,
-  near: 0.15,
-  far: 36,
-});
-light.shadow.camera.updateProjectionMatrix();
-light.shadow.normalBias = 0.035;
-light.shadow.bias = -0.0003;
-
-const moon = shape(world, 0xffffff, 5, 6, -24, 1, 1, 1, new M.SphereGeometry());
-moon.material = new M.MeshBasicMaterial({ color: 0xfff5d1, fog: false });
-// Broken ridgelines at two depths, shared by day and night.
-for (let j = 0; j < 2; j++) {
-  const ridge = new M.Shape();
-  ridge.moveTo(-55, -4);
-  for (let i = -110; i <= 110; i++) {
-    const x = i * 0.5;
-    const y =
-      3.7 +
-      j * 2 +
-      Math.sin(x * 0.56 + j) * 1.43 +
-      Math.sin(x * 1.27) * 0.59 +
-      Math.sin(i * 8.3) * 0.22;
-    ridge.lineTo(x, y);
-  }
-  ridge.lineTo(55, -4);
-  ridge.closePath();
-  const mountains = new M.Mesh(
-    new M.ShapeGeometry(ridge),
-    new M.MeshBasicMaterial({
-      color: j ? 0x786161 : 0x463c48,
-      side: M.DoubleSide,
-    }),
-  );
-  mountains.position.z = -20 - j * 8;
-  world.add(mountains);
-}
-moon.position.y = 8.4;
-for (const x of [-1.68, -1.46])
-  shape(world, iron, x, 1.22, 2.28, 0.016, 0.48, 0.02);
-shape(world, iron, -1.57, 0.99, 2.28, 0.12, 0.14, 0.12, tube);
-const ears = [],
-  plots = [];
-// Broken stalks never yield grain. Only the five amber ears can be picked.
-const stalks = new M.InstancedMesh(cube, materials.get(adobe), 105);
-const stem = new M.Object3D();
-world.add(stalks);
-for (let row = -10; row <= 10; row++) {
-  const x = row * 1.22;
-  shape(world, 0x633c29, x, 0.008, -14, 0.42, 0.03, 16);
-  for (let k = 0; k < 5; k++) {
-    const z = -7 - k * 2.7 + Math.sin(row + k);
-    const h = 0.1 + 0.29 * Math.abs(Math.sin(row * 17 + k));
-    stem.position.set(x, h / 2, z);
-    stem.scale.set(0.045, h, 0.04);
-    stem.rotation.z = Math.sin(k + row) * 0.67;
-    stem.updateMatrix();
-    stalks.setMatrixAt((row + 10) * 5 + k, stem.matrix);
-  }
-}
-for (let j = 0; j < 5; j++) {
-  const x = (j - 2) * 0.51,
-    z = -3.4 - Math.abs(x) * 0.42,
-    h = 1.28 + 0.2 * Math.cos(j * 3);
-  shape(world, 0x866136, x, h / 2, z, 0.038, h, 0.038);
-  for (const d of [-1, 1])
-    shape(
-      world,
-      0x997236,
-      x + d * 0.115,
-      h * 0.47,
-      z,
-      0.055,
-      0.37,
-      0.06,
-    ).rotation.z = d * 0.83;
-  const ear = shape(
+  wall(wood, 0, 2.85, 0, 8, 0.6, 0.55);
+  shape(world, wood, 0, 3.2, 2.6, 8, 0.15, 5.5);
+  for (let j = 0; j < 6; j++)
+    wall(
+      j % 2 ? 0x246964 : 0x387975,
+      -1.24,
+      1.3,
+      0.32 + j * 0.32,
+      0.12,
+      2.6,
+      0.31,
+    );
+  for (const y of [0.36, 2.2]) wall(wood, -1.15, y, 1.12, 0.08, 0.14, 1.85);
+  wall(wood, -1.88, 0.46, 2.47, 1.84, 0.92, 0.83);
+  const meal = shape(
     world,
-    0xffb600,
-    x + 0.055,
-    h * 0.8,
-    z + 0.05,
-    0.073,
-    0.29,
-    0.073,
+    0xffd584,
+    -1.15,
+    0.95,
+    2.47,
+    0.18,
+    0.018,
+    0.18,
     tube,
   );
-  ear.material.emissive.setHex(0x5c3202);
-  ear.rotation.z = -0.23 + 0.13 * Math.sin(j * 7);
-  for (const side of [-1, 1]) {
-    const leaf = shape(
-      world,
-      0xb68341,
-      x + 0.07 * side,
-      h * 0.72,
-      z,
-      0.021,
-      0.41,
-      0.076,
+  const lamp = new M.PointLight(0xff963e, 12, 7);
+  lamp.position.set(-1.57, 1.29, 2.28);
+  world.add(lamp);
+  const flame = shape(world, gold, -1.57, 1.26, 2.28, 0.065, 0.29, 0.065, tube);
+  flame.material = new M.MeshBasicMaterial({ color: 0xffeb99 });
+  for (const y of [1.08, 1.45])
+    shape(world, iron, -1.57, y, 2.28, 0.13, 0.08, 0.13, tube);
+  world.add(new M.HemisphereLight(0xbad8ff, 0x63527c, 0.84));
+  const light = new M.DirectionalLight(0xb9dfff, 2);
+  light.position.set(5, 6, -8);
+  world.add(light);
+  renderer.shadowMap.enabled = true;
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  Object.assign(light.shadow.camera, {
+    left: -10,
+    right: 10,
+    bottom: -10,
+    top: 10,
+    near: 0.15,
+    far: 36,
+  });
+  light.shadow.camera.updateProjectionMatrix();
+  light.shadow.normalBias = 0.035;
+  light.shadow.bias = -0.0003;
+
+  const moon = shape(
+    world,
+    0xffffff,
+    5,
+    6,
+    -24,
+    1,
+    1,
+    1,
+    new M.SphereGeometry(),
+  );
+  moon.material = new M.MeshBasicMaterial({ color: 0xfff5d1, fog: false });
+  // Broken ridgelines at two depths, shared by day and night.
+  for (let j = 0; j < 2; j++) {
+    const ridge = new M.Shape();
+    ridge.moveTo(-55, -4);
+    for (let i = -110; i <= 110; i++) {
+      const x = i * 0.5;
+      const y =
+        3.7 +
+        j * 2 +
+        Math.sin(x * 0.56 + j) * 1.43 +
+        Math.sin(x * 1.27) * 0.59 +
+        Math.sin(i * 8.3) * 0.22;
+      ridge.lineTo(x, y);
+    }
+    ridge.lineTo(55, -4);
+    ridge.closePath();
+    const mountains = new M.Mesh(
+      new M.ShapeGeometry(ridge),
+      new M.MeshBasicMaterial({
+        color: j ? 0x786161 : 0x463c48,
+        side: M.DoubleSide,
+      }),
     );
-    leaf.rotation.z = side * (0.32 + 0.16 * Math.cos(j));
+    mountains.position.z = -20 - j * 8;
+    world.add(mountains);
   }
-  ears.push(ear);
-  plots.push(
+  moon.position.y = 7.4;
+  for (const x of [-1.68, -1.46])
+    shape(world, iron, x, 1.22, 2.28, 0.016, 0.48, 0.02);
+  shape(world, iron, -1.57, 0.99, 2.28, 0.12, 0.14, 0.12, tube);
+  const ears = [],
+    plots = [];
+  // Broken stalks never yield grain. Only the five amber ears can be picked.
+  const stalks = new M.InstancedMesh(cube, materials.get(adobe), 105);
+  const stem = new M.Object3D();
+  world.add(stalks);
+  for (let row = -10; row <= 10; row++) {
+    const x = row * 1.22;
+    shape(world, 0x633c29, x, 0.008, -14, 0.42, 0.03, 16);
+    for (let k = 0; k < 5; k++) {
+      const z = -7 - k * 2.7 + Math.sin(row + k);
+      const h = 0.1 + 0.29 * Math.abs(Math.sin(row * 17 + k));
+      stem.position.set(x, h / 2, z);
+      stem.scale.set(0.045, h, 0.04);
+      stem.rotation.z = Math.sin(k + row) * 0.67;
+      stem.updateMatrix();
+      stalks.setMatrixAt((row + 10) * 5 + k, stem.matrix);
+    }
+  }
+  for (let j = 0; j < 5; j++) {
+    ears.push(corn(world, shape, group, j));
+    plots.push(
+      shape(
+        world,
+        0x40251b,
+        2.3 + j * 0.41,
+        0.055,
+        -2.42,
+        0.18,
+        0.12,
+        0.27,
+        tube,
+      ),
+    );
+  }
+  // Empty irrigation channel and weathered fence
+  for (let i = -5; i <= 5; i++) {
+    const x = i * 2.6;
+    shape(world, wood, x, 0.59, -10, 0.1, 1.18, 0.11).rotation.z =
+      0.14 * Math.sin(i);
+    if (i !== 0)
+      shape(world, wood, x + 1.25, 0.73, -10, 2.65, 0.1, 0.07).rotation.z =
+        0.07 * Math.sin(i);
+  }
+  for (let j = 0; j < 3; j++)
+    shape(world, 0x4d3023, 3, 0.025, -2 + j * -0.45, 2.4, 0.048, 0.18);
+  const hoe = group(world, 3, 0.02, -3);
+  shape(hoe, wood, 0, 0.82, 0, 0.06, 1.64, 0.06).rotation.z = 0.18;
+  shape(hoe, iron, 0.15, 0.12, 0, 0.35, 0.18, 0.12);
+  const visitor = group(world, 0.25, 0, -8);
+  for (const side of [-1, 1]) {
+    shape(visitor, iron, side * 0.13, 0.42, 0, 0.2, 0.84, 0.24);
+    shape(visitor, wood, side * 0.32, 1.14, 0, 0.14, 0.7, 0.21);
+  }
+  shape(visitor, 0x302639, 0, 1.12, 0, 0.53, 0.85, 0.35);
+  shape(visitor, 0xcb774c, 0, 1.68, 0, 0.32, 0.38, 0.31);
+  shape(visitor, 0xb22b13, 0, 1.47, 0, 0.42, 0.1, 0.42);
+  shape(visitor, iron, 0, 1.83, 0, 0.48, 0.052, 0.48, tube);
+  shape(visitor, iron, 0, 1.93, 0, 0.23, 0.21, 0.23, tube);
+  const pistol = shape(visitor, iron, 0.31, 1.37, 0.28, 0.1, 0.12, 0.5);
+  const gun = createGun(),
+    hand = group(camera, 0.16, -0.14, -0.34),
+    drum = group(hand, 0, 0, 0);
+  gun.chambers.fill(false, 2);
+  gun.loaded = 2;
+  shape(hand, wood, 0, -0.083, 0.045, 0.055, 0.16, 0.068).rotation.x = -0.28;
+  shape(hand, 0xbc7047, 0.025, -0.15, 0.14, 0.084, 0.095, 0.25).rotation.x =
+    0.47;
+  for (let i = 0; i < 4; i++)
+    shape(hand, 0xd78a55, 0, -0.055 - i * 0.021, 0.02, 0.076, 0.02, 0.054);
+  shape(hand, iron, 0, 0.038, -0.125, 0.024, 0.19, 0.024, tube).rotation.x =
+    Math.PI / 2;
+  shape(hand, iron, 0, 0.063, -0.198, 0.008, 0.016, 0.014);
+  shape(hand, iron, 0, 0.01, 0.059, 0.046, 0.084, 0.021);
+  shape(drum, iron, 0, 0, 0, 0.049, 0.09, 0.049, tube).rotation.x = Math.PI / 2;
+  const rounds = gun.chambers.map((_, i) =>
     shape(
-      world,
-      0x40251b,
-      2.3 + j * 0.41,
-      0.055,
-      -2.42,
-      0.18,
-      0.12,
-      0.27,
+      drum,
+      gold,
+      0.03 * Math.sin((i * Math.PI) / 3),
+      0.03 * Math.cos((i * Math.PI) / 3),
+      0.047,
+      0.011,
+      0.006,
+      0.011,
       tube,
     ),
   );
-}
-// Empty irrigation channel and weathered fence
-for (let i = -5; i <= 5; i++) {
-  const x = i * 2.6;
-  shape(world, wood, x, 0.59, -10, 0.1, 1.18, 0.11).rotation.z =
-    0.14 * Math.sin(i);
-  if (i !== 0)
-    shape(world, wood, x + 1.25, 0.73, -10, 2.65, 0.1, 0.07).rotation.z =
-      0.07 * Math.sin(i);
-}
-for (let j = 0; j < 3; j++)
-  shape(world, 0x4d3023, 3, 0.025, -2 + j * -0.45, 2.4, 0.048, 0.18);
-const hoe = group(world, 3, 0.02, -3);
-shape(hoe, wood, 0, 0.82, 0, 0.06, 1.64, 0.06).rotation.z = 0.18;
-shape(hoe, iron, 0.15, 0.12, 0, 0.35, 0.18, 0.12);
-const visitor = group(world, 0.25, 0, -8);
-for (const side of [-1, 1]) {
-  shape(visitor, iron, side * 0.13, 0.42, 0, 0.2, 0.84, 0.24);
-  shape(visitor, wood, side * 0.32, 1.14, 0, 0.14, 0.7, 0.21);
-}
-shape(visitor, 0x302639, 0, 1.12, 0, 0.53, 0.85, 0.35);
-shape(visitor, 0xcb774c, 0, 1.68, 0, 0.32, 0.38, 0.31);
-shape(visitor, 0xb22b13, 0, 1.47, 0, 0.42, 0.1, 0.42);
-shape(visitor, iron, 0, 1.83, 0, 0.48, 0.052, 0.48, tube);
-shape(visitor, iron, 0, 1.93, 0, 0.23, 0.21, 0.23, tube);
-const pistol = shape(visitor, iron, 0.31, 1.37, 0.28, 0.1, 0.12, 0.5);
-const gun = createGun(),
-  hand = group(camera, 0.16, -0.14, -0.34),
-  drum = group(hand, 0, 0, 0);
-gun.chambers.fill(false, 2);
-gun.loaded = 2;
-shape(hand, wood, 0, -0.083, 0.045, 0.055, 0.16, 0.068).rotation.x = -0.28;
-shape(hand, 0xbc7047, 0.025, -0.15, 0.14, 0.084, 0.095, 0.25).rotation.x = 0.47;
-for (let i = 0; i < 4; i++)
-  shape(hand, 0xd78a55, 0, -0.055 - i * 0.021, 0.02, 0.076, 0.02, 0.054);
-shape(hand, iron, 0, 0.038, -0.125, 0.024, 0.19, 0.024, tube).rotation.x =
-  Math.PI / 2;
-shape(hand, iron, 0, 0.063, -0.198, 0.008, 0.016, 0.014);
-shape(hand, iron, 0, 0.01, 0.059, 0.046, 0.084, 0.021);
-shape(drum, iron, 0, 0, 0, 0.049, 0.09, 0.049, tube).rotation.x = Math.PI / 2;
-const rounds = gun.chambers.map((_, i) =>
-  shape(
-    drum,
-    gold,
-    0.03 * Math.sin((i * Math.PI) / 3),
-    0.03 * Math.cos((i * Math.PI) / 3),
-    0.047,
-    0.011,
-    0.006,
-    0.011,
-    tube,
-  ),
-);
-rounds.forEach((o) => (o.rotation.x = Math.PI / 2));
-furnish({ world, shape, wall, tube, wood, iron, visitor });
-const actors = patrol(seed);
-for (const [i, a] of actors.entries()) {
-  a.body = i ? visitor.clone() : visitor;
-  if (i) {
-    world.add(a.body);
-    a.body.children[4].material = new M.MeshStandardMaterial({
-      color: 0x655440,
-    });
-  }
-  a.weapon = a.body.children[visitor.children.indexOf(pistol)];
-}
-const keys = new Set(),
-  player = { yaw: 0, pitch: -0.065 },
-  pos = camera.position,
-  ray = new M.Raycaster();
-pos.set(0, 1.58, 4.1);
-batchHouse(M, world, cube, new Set([...ears, ...plots, meal, flame, moon]));
-world.traverse((o) => {
-  if (!o.isMesh || o === moon || o === flame) return;
-  o.receiveShadow = true;
-  o.castShadow = o.position.y > 0 || o.isInstancedMesh;
-});
-hand.traverse((o) => {
-  o.castShadow = false;
-  o.receiveShadow = false;
-});
-world.updateMatrixWorld(true);
-const boxes = solid.map((o) =>
-  new M.Box3().setFromObject(o).expandByScalar(0.23),
-);
-let active = false,
-  ended = false,
-  time = 0,
-  kick = 0,
-  side = 0,
-  hp = 2,
-  audio,
-  phase = 0,
-  effort = 0;
-const state = season();
-const requests = [
-  "Me quedan dos bocas y una sola tortilla.",
-  "Ayer comieron mis hijos. Hoy les toca a mis viejos.",
-  "Los del camino ya vienen cobrando. ¿Me das una para el viaje?",
-];
-const thanks = [
-  "Vi un hombre en la cuesta. Si vuelve te aviso.",
-  "Te dejo mis dos cartuchos en la mesa.",
-  "Si vienen, yo respondo por ti.",
-];
-const colors = [0x95392c, 0x394d53, 0x69703a].map(
-  (color) => new M.MeshStandardMaterial({ color }),
-);
-const coat = visitor.children[4],
-  darkCoat = coat.material;
-for (const a of actors) {
-  rig(M, a);
-  a.glow = new M.PointLight(0xffa65b, 0, 5);
-  world.add(a.glow);
-}
-const visit = { called: false, fired: false, quiet: 0, grace: 0 };
-let lastNoise = null,
-  finalDelay = 0,
-  contact = false;
-function rustle(seconds) {
-  noiseTime = time + seconds;
-  lastNoise = [pos.x, pos.z];
-}
-const status = $("header");
-const neighbor = () => neighbors[state.day - 1];
-const gave = () => state.gifts.includes(state.day);
-function syncScene() {
-  const day = state.phase === "day",
-    raid = state.phase === "raid";
-  world.background.set(day ? 0xf4be79 : 0x233455);
-  world.fog.color.set(day ? 0xe9b475 : 0x243554);
-  light.color.set(day ? 0xffdc9c : 0xb9dfff);
-  light.intensity = day ? 3 : 2;
-  light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
-  moon.visible = !day;
-  lamp.visible = flame.visible = !day;
-  hand.visible = pistol.visible = raid;
-  visitor.visible = day || raid;
-  visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
-  for (const a of actors) {
-    if (a.body !== visitor) a.body.visible = raid;
-    if (raid) {
-      a.body.position.set(a.x, 0, a.z);
-      a.weapon.visible = true;
+  rounds.forEach((o) => (o.rotation.x = Math.PI / 2));
+  furnish({ world, shape, wall, tube, wood, iron, visitor });
+  interior({ world, shape, tube, wood, iron, hand, drum });
+  dryLand({ world, shape, wood });
+  const actors = patrol(seed);
+  for (const [i, a] of actors.entries()) {
+    a.body = i ? visitor.clone() : visitor;
+    if (i) {
+      world.add(a.body);
+      a.body.children[4].material = new M.MeshStandardMaterial({
+        color: 0x655440,
+      });
     }
+    a.weapon = a.body.children[visitor.children.indexOf(pistol)];
   }
-  coat.material = day ? colors[state.day - 1] : darkCoat;
-  ears.forEach((ear, i) => (ear.visible = i < state.field));
-  plots.forEach((plot, i) => (plot.visible = i < state.seeds));
-  meal.visible = state.ate;
-  status.textContent =
-    "DÍA " +
-    state.day +
-    " / 3　 ·　 En mano " +
-    state.grain +
-    "　 ·　 Sembradas " +
-    state.seeds +
-    "　 ·　 " +
-    (state.ate ? "Ya comiste" : "Sin comer") +
-    "　 ·　 Ayunos " +
-    state.hunger;
-}
-function station() {
-  if (state.phase === "night") return ["wake", "E · Amanecer"];
-  if (pos.z > 0) {
-    if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
-      return [
-        "eat",
-        state.ate ? "Ya comiste hoy" : "E · Hacer tortillas y comer  −1",
-      ];
-    return ["", "Mesa a la izquierda · Sal al patio para recoger maíz"];
-  }
-  if (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
-    return [
-      "give",
-      gave()
-        ? neighbor() + " ya recibió su parte"
-        : "E · Compartir con " + neighbor() + "  −1",
-    ];
-  if (pos.x > 1.45 && Math.hypot(pos.x - 3, pos.z + 2.5) < 1.85)
-    return ["plant", "E · Sembrar junto al azadón  −1"];
-  if (Math.hypot(pos.x, pos.z + 3.4) < 2.05)
-    return [
-      "pick",
-      state.field
-        ? "E · Cortar una mazorca  ·  Quedan " + state.field
-        : "Sólo queda rastrojo",
-    ];
-  return [
-    "",
-    "Vecino a la izquierda · Milpa al centro · Siembra a la derecha al salir",
+  const keys = new Set(),
+    player = { yaw: 0, pitch: -0.065 },
+    pos = camera.position,
+    ray = new M.Raycaster();
+  pos.set(0, 1.58, 4.1);
+  batchHouse(M, world, cube, new Set([...ears, ...plots, meal, flame, moon]));
+  world.traverse((o) => {
+    if (!o.isMesh || o === moon || o === flame) return;
+    o.receiveShadow = true;
+    o.castShadow = o.position.y > 0 || o.isInstancedMesh;
+  });
+  hand.traverse((o) => {
+    o.castShadow = false;
+    o.receiveShadow = false;
+  });
+  world.updateMatrixWorld(true);
+  const boxes = solid.map((o) =>
+    new M.Box3().setFromObject(o).expandByScalar(0.23),
+  );
+  let active = false,
+    ended = false,
+    time = 0,
+    kick = 0,
+    side = 0,
+    hp = 2,
+    audio,
+    phase = 0,
+    effort = 0;
+  const state = season();
+  const requests = [
+    "Me quedan dos bocas y una sola tortilla.",
+    "Ayer comieron mis hijos. Hoy les toca a mis viejos.",
+    "Los del camino ya vienen cobrando. ¿Me das una para el viaje?",
   ];
-}
-function dayFrame() {
-  const [action, label] = station();
-  visitor.rotation.y = Math.atan2(
-    pos.x - visitor.position.x,
-    pos.z - visitor.position.z,
-  );
-  notice.textContent = label;
-  if (action === "wake") {
-    voice.textContent = gave()
-      ? neighbor().toUpperCase() + " — " + thanks[state.day - 1]
-      : [
-          "Al anochecer oíste a Jacinta cerrar su puerta.",
-          "Tomás pasó de largo. Se oían espuelas detrás.",
-        ][state.day - 1];
-  } else if (action === "give")
-    voice.textContent =
-      neighbor().toUpperCase() +
-      " — " +
-      (gave() ? thanks[state.day - 1] : requests[state.day - 1]);
-  else if (pos.z > 0)
-    voice.textContent =
-      "N · Cerrar el día" +
-      (state.ate
-        ? ""
-        : state.hunger === 2
-          ? " · Sin comer no sobrevivirás"
-          : " · Pasarás hambre");
-  else voice.textContent = "Vuelve a casa para comer y cerrar el día";
-  if (
-    ["plant", "give", "eat"].includes(action) &&
-    !state.grain &&
-    !(action === "eat" && state.ate) &&
-    !(action === "give" && gave())
-  )
-    notice.textContent = "No llevas maíz · " + state.field + " en la milpa";
-}
-function interact(code) {
-  const action =
-    code === "KeyN" && pos.z > 0
-      ? "sleep"
-      : code === "KeyE"
-        ? station()[0]
-        : "";
-  if (!act(state, action)) return;
-  sound(action === "pick" ? 265 : 150);
-  if (action === "give" && state.day === 2) gun.reserve += 2;
-  if (state.phase === "lost")
-    return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
-  if (action === "sleep" || action === "wake") {
-    noiseTime = -1;
-    lastNoise = null;
-    pos.set(0, 1.58, 4.1);
-    player.pitch = -0.065;
-    player.yaw = 0;
-    time = 0;
-    if (state.phase === "raid") hp = state.hunger >= 2 ? 1 : 2;
-  }
-  syncScene();
-}
-syncScene();
-function sound(hz, duration = 0.12, power = 0.07) {
-  const osc = audio.createOscillator(),
-    gain = audio.createGain(),
-    now = audio.currentTime;
-  osc.type = "sawtooth";
-  osc.frequency.value = hz;
-  osc.frequency.exponentialRampToValueAtTime(32, now + duration);
-  gain.gain.value = power;
-  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  osc.connect(gain).connect(fx.out);
-  osc.start();
-  osc.stop(now + duration);
-}
-function eventSound(e) {
-  if (e === "opened" || e === "closing" || e === "roundLoaded")
-    fx.layer(e === "closing" ? 1250 : 3400, -0.25, 0.19, 0.17);
-  else if (e === "fired") sound(180, 0.22, 0.18);
-  else sound(e === "stepRejected" ? 90 : 480, 0.085);
-}
-function finish(title, line) {
-  ended = true;
-  active = false;
-  document.exitPointerLock();
-  menu.hidden = false;
-  $("#settings").hidden = true;
-  $("h1").textContent = title;
-  $("p").textContent = line;
-  $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
-  $("p:last-of-type").textContent =
-    (state.seeds
-      ? "Quedaron " + state.seeds + " sembradas."
-      : "No quedó semilla bajo tierra.") +
-    " " +
-    (state.gifts.length
-      ? "Compartiste con " +
-        state.gifts.map((n) => neighbors[n - 1]).join(", ") +
-        "."
-      : "Nadie recibió maíz.");
-  button.textContent = "VOLVER AL PRIMER DÍA";
-  voice.textContent = "";
-  notice.textContent = "";
-}
-function enter() {
-  if (ended) return location.reload();
-  audio ??= new AudioContext();
-  fx ??= landscape(audio);
-  audio.resume();
-  resize();
-  document.body.requestPointerLock();
-}
-document.onpointerlockchange = () => {
-  active = !!document.pointerLockElement;
-  keys.clear();
-  focus = false;
-  if (!active) audio?.suspend();
-  menu.hidden = active;
-  $("#settings").hidden = ended;
-  if (!active && !ended) button.textContent = "VOLVER";
-};
-document.onpointerlockerror = () =>
-  (button.textContent = "INTENTA DE NUEVO EN PANTALLA COMPLETA");
-onmousemove = (e) => {
-  if (active)
-    applyLookDelta(
-      player,
-      gun,
-      e.movementX,
-      e.movementY,
-      Number($("#sense").value) * (focus ? 0.55 : 1),
-    );
-};
-onkeyup = (e) => keys.delete(e.code);
-onkeydown = (e) => {
-  if (!active || e.repeat) return;
-  keys.add(e.code);
-  if (state.phase !== "raid") return interact(e.code);
-  if (e.code === "KeyE" && visit.called && !visit.fired) {
-    const line = settle(state);
-    if (line) finish("El camino", line);
-    else
-      finish(
-        "La deuda",
-        "Mostraste las manos vacías. Se llevaron el revólver en prenda.",
-      );
-    return;
-  }
-  if (e.code === "KeyF") {
-    flame.visible = lamp.visible = !lamp.visible;
-    fx.layer(lamp.visible ? 2800 : 520, -0.38, 0.12, 0.36);
-  }
-  if (e.code === "KeyR") rustle(0.35);
-  if (e.code === "KeyR")
-    (isWeaponReady(gun) ? startReload : cancelReload)(gun, eventSound);
-  const direction = RELOAD_BINDINGS.mobile[e.code];
-  if (direction) reloadInput(gun, direction, eventSound);
-};
-function aim() {
-  camera.rotation.set(player.pitch + kick, player.yaw + side, 0, "YXZ");
-  camera.updateMatrixWorld();
-  const b = breathingSway(phase, effort, 1 - hp / 2),
-    f = camera.projectionMatrix.elements[5];
-  const x = (Math.tan(b.yaw) * f) / camera.aspect,
-    y = Math.tan(b.pitch) * f;
-  $("i").style.transform =
-    "translate(" +
-    (x * innerWidth) / 2 +
-    "px," +
-    (-y * innerHeight) / 2 +
-    "px)";
-  ray.setFromCamera({ x, y }, camera);
-}
-onmouseup = (e) => {
-  if (e.button === 2) focus = false;
-};
-oncontextmenu = (e) => e.preventDefault();
-onmousedown = (e) => {
-  if (!active || state.phase !== "raid") return;
-  if (finalDelay > 0) return;
-  if (e.button === 2) {
-    if (!isWeaponReady(gun)) cancelReload(gun, eventSound);
-    else focus = true;
-    return;
-  }
-  if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
-  aim();
-  visit.fired = true;
-  rustle(1.3);
-  blast(0);
-  const live = actors.filter((a) => !a.dead);
-  const hit = ray.intersectObjects([...solid, ...live.map((a) => a.body)])[0];
-  kick += T.RECOIL_PITCH;
-  side += (roll() * 2 - 1) * T.RECOIL_YAW;
-  const target = live.find(
-    (a) =>
-      hit &&
-      (hit.object.parent === a.body || hit.object.parent.parent === a.body),
-  );
-  if (target) {
-    target.dead = true;
-    if (live.length === 1) finalDelay = 0.65;
-    else
-      for (const a of live)
-        if (!a.dead) {
-          a.delay = 0;
-          a.alert = 4;
-        }
-  }
-};
-function walk(dt) {
-  const delta = new M.Vector3(
-    +keys.has("KeyD") - keys.has("KeyA"),
-    0,
-    +keys.has("KeyS") - keys.has("KeyW"),
-  );
-  effort += (delta.lengthSq() ? 1 - effort : -effort) * dt * 4;
-  delta
-    .normalize()
-    .applyAxisAngle(new M.Vector3(0, 1, 0), player.yaw)
-    .multiplyScalar(
-      dt *
-        movementSpeed(gun, "mobile", keys.has("ShiftLeft") && !focus) *
-        (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
-    );
-  for (const axis of ["x", "z"]) {
-    const old = pos[axis];
-    pos[axis] += delta[axis];
-    if (
-      Math.abs(pos.x) > 6 ||
-      pos.z < -8 ||
-      pos.z > (state.phase === "raid" ? 8 : 5) ||
-      boxes.some((box) => blocked(box, pos))
-    )
-      pos[axis] = old;
-    foot += Math.abs(pos[axis] - old);
-    if (foot > 1.55) {
-      foot = 0;
-      fx.layer(pos.z > 0 ? 370 : 750, 0, 0.16, 0.17);
-      if (keys.has("ShiftLeft")) rustle(0.45);
-    }
-  }
-}
-function threat(dt) {
-  if (finalDelay > 0) {
-    for (const a of actors) pose(a, dt, 0);
-    finalDelay -= dt;
-    if (finalDelay <= 0)
-      finish(
-        "El silencio",
-        state.gifts.includes(1)
-          ? "Jacinta vino por su hermano. Dejó las tortillas en el suelo."
-          : "Al alba nadie se atrevió a venir.",
-      );
-    return;
-  }
-  if (pos.z > 7.4)
-    return finish(
-      "Por la acequia",
-      visit.fired
-        ? "Dejaste la casa entre los disparos."
-        : "Te fuiste sin encender otra luz. La casa quedó sola.",
-    );
-  const { hostile, hidden } = conversation(
-    visit,
-    actors,
-    dt,
-    state.gifts.includes(1),
-    contact,
-  );
-  let detected = false;
-  let aiming = false,
-    behind = false;
+  const thanks = [
+    "Vi un hombre en la cuesta. Si vuelve te aviso.",
+    "Te dejo mis dos cartuchos en la mesa.",
+    "Si vienen, yo respondo por ti.",
+  ];
   for (const a of actors) {
-    a.glow.intensity *= Math.exp(-dt * 22);
-    if (a.dead) {
-      pose(a, dt, 0);
-      continue;
-    }
-    const before = [a.x, a.z];
-    const origin = new M.Vector3(a.x, 1.55, a.z);
-    const dir = pos.clone().sub(origin),
-      distance = dir.length();
-    ray.set(origin, dir.normalize());
-    const clear =
-      (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > distance;
-    const lit = lamp.visible && pos.z > 0 && pos.z < 5.5 && Math.abs(pos.x) < 4;
-    const heard =
-      noiseTime > time &&
-      lastNoise &&
-      Math.hypot(lastNoise[0] - a.x, lastNoise[1] - a.z) < (clear ? 14 : 8);
-    const visible = sees(a, pos, clear, lit, heard);
-    detected ||= visible || heard || a.alert > 0;
-    if (a.mode !== "cover") {
-      if (visible) {
-        a.seen = [pos.x, pos.z];
-        a.inspect = 0;
-      } else if (a.seen) {
-        remember(a, a.seen, boxes, "search");
-        a.seen = null;
-      } else if (heard) remember(a, lastNoise, boxes, "search");
-    }
-    const wasFollowing = a.trail.length;
-    const action = advance(a, dt, { visible, hostile, heard, lit });
-    if (wasFollowing && !a.trail.length) {
-      const resume = path(boxes, [a.x, a.z], a.route[a.index]);
-      if (resume.length > 1) {
-        a.trail = resume.slice(0, -1);
-        a.mode = "return";
+    a.dress = wardrobe(M, a.body, shape, tube);
+    a.body.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.receiveShadow = true;
+      }
+    });
+    rig(M, a);
+    a.glow = new M.PointLight(0xffa65b, 0, 5);
+    world.add(a.glow);
+  }
+  const visit = { called: false, fired: false, quiet: 0, grace: 0 };
+  let lastNoise = null,
+    finalDelay = 0,
+    contact = false;
+  function rustle(seconds) {
+    noiseTime = time + seconds;
+    lastNoise = [pos.x, pos.z];
+  }
+  const status = $("header");
+  const neighbor = () => neighbors[state.day - 1];
+  const gave = () => state.gifts.includes(state.day);
+  function syncScene() {
+    const day = state.phase === "day",
+      raid = state.phase === "raid";
+    world.background.set(day ? 0xf4be79 : 0x233455);
+    world.fog.color.set(day ? 0xe9b475 : 0x243554);
+    light.color.set(day ? 0xffdc9c : 0xb9dfff);
+    light.intensity = day ? 3 : 2;
+    light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
+    moon.visible = !day;
+    lamp.visible = flame.visible = !day;
+    hand.visible = pistol.visible = raid;
+    visitor.visible = day || raid;
+    visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
+    for (const a of actors) {
+      if (a.body !== visitor) a.body.visible = raid;
+      if (raid) {
+        a.body.position.set(a.x, 0, a.z);
+        a.weapon.visible = true;
       }
     }
-    if (action === "fire") {
-      const cover = chooseCover(a, boxes, ([x, z]) => {
-        const eye = new M.Vector3(x, 1.5, z);
-        const line = pos.clone().sub(eye);
-        ray.set(eye, line.clone().normalize());
-        return (
-          (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > line.length()
-        );
-      });
-      if (cover) remember(a, cover, boxes, "cover");
-    }
-    const pan = -dir.x * Math.cos(player.yaw) + dir.z * Math.sin(player.yaw);
-    if (action === "foot")
-      fx.layer(clear ? 820 : 295, pan, 0.65 / (distance + 1), 0.24);
-    if (action === "windup") fx.layer(3100, pan, 0.12, 0.23);
-    if (action === "fire") {
-      a.glow.position.set(a.x, 1.42, a.z);
-      blast(pan, a.glow);
-      hp--;
-      document.body.animate(
-        [{ background: "#83291caa" }, { background: "transparent" }],
-        350,
-      );
-      if (!hp)
-        return finish("La madrugada", "Oíste caer el quinqué. Después, nada.");
-    }
-    if (a.cue.active) {
-      aiming = true;
-      behind = a.z > pos.z;
-    }
-    const [x, z] =
-      visible && a.mode !== "cover"
-        ? [pos.x, pos.z]
-        : (a.trail[0] ?? a.route[a.index]);
-    if (action !== "listen") bearing(a, x, z, dt);
-    pose(a, dt, Math.hypot(a.x - before[0], a.z - before[1]));
+    for (const a of actors) a.dress(day ? state.day : 0);
+    ears.forEach((ear, i) => (ear.visible = i < state.field));
+    plots.forEach((plot, i) => (plot.visible = i < state.seeds));
+    meal.visible = state.ate;
+    status.textContent =
+      "DÍA " +
+      state.day +
+      " / 3   ·   Maíz " +
+      state.grain +
+      "   ·   Siembra " +
+      state.seeds +
+      "   ·   " +
+      (state.ate ? "Ya comiste" : "Sin comer") +
+      "   ·   Ayunos " +
+      state.hunger;
   }
-  contact = detected;
-  if (hidden && !detected)
-    return finish(
-      "Pasaron de largo",
-      visit.fired
-        ? "Se fueron llamando a los suyos. Nadie respondió."
-        : "El último paso se perdió en la acequia. No te encontraron.",
+  function lookingAt(x, z) {
+    const dx = x - pos.x,
+      dz = z - pos.z;
+    const distance = Math.hypot(dx, dz);
+    return (
+      distance < 3.1 &&
+      -Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz > distance * 0.9
     );
-  voice.textContent = aiming
-    ? behind
-      ? "VOZ · Detrás de la casa — ¡Al suelo!"
-      : "VOZ · En el patio — ¡Quieto!"
-    : time < 3 && state.gifts.includes(1)
-      ? actors.length > 1
-        ? "JACINTA — Son dos. Uno va por detrás."
-        : "JACINTA — Viene solo. Es mi hermano."
-      : hostile
-        ? visit.quiet > 10
-          ? "VOZ · Camino — Aquí ya no queda nadie."
-          : "La acequia queda detrás de la casa."
-        : visit.called
-          ? "HOMBRE DEL PATIO — Deme maíz y me voy."
+  }
+  function station() {
+    if (state.phase === "night") return ["wake", "E · Amanecer"];
+    if (pos.z > 0) {
+      if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
+        return [
+          "eat",
+          state.ate ? "Ya comiste hoy" : "E · Hacer tortillas y comer  −1",
+        ];
+      return [
+        "",
+        state.grain && !state.ate
+          ? "Acércate a la mesa junto al quinqué"
+          : state.field
+            ? "Sal al patio · El maíz está frente a la puerta"
+            : "La milpa quedó vacía",
+      ];
+    }
+    if (
+      lookingAt(-2.8, -2.5) ||
+      (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
+    )
+      return [
+        "give",
+        gave()
+          ? neighbor() + " ya recibió su parte"
+          : "E · Compartir con " + neighbor() + "  −1",
+      ];
+    if (
+      lookingAt(3, -2.5) ||
+      (pos.x > 1.45 && Math.hypot(pos.x - 3, pos.z + 2.5) < 1.85)
+    )
+      return ["plant", "E · Sembrar junto al azadón  −1"];
+    if (Math.hypot(pos.x, pos.z + 3.4) < 2.05)
+      return [
+        "pick",
+        state.field
+          ? "E · Cortar una mazorca  ·  Quedan " + state.field
+          : "Sólo queda rastrojo",
+      ];
+    return [
+      "",
+      "Vecino a la izquierda · Milpa al centro · Siembra a la derecha al salir",
+    ];
+  }
+  function dayFrame() {
+    const [action, label] = station();
+    visitor.rotation.y = Math.atan2(
+      pos.x - visitor.position.x,
+      pos.z - visitor.position.z,
+    );
+    notice.textContent = label;
+    if (action === "wake") {
+      voice.textContent = gave()
+        ? neighbor().toUpperCase() + " — " + thanks[state.day - 1]
+        : [
+            "Al anochecer oíste a Jacinta cerrar su puerta.",
+            "Tomás pasó de largo. Se oían espuelas detrás.",
+          ][state.day - 1];
+    } else if (action === "give")
+      voice.textContent =
+        neighbor().toUpperCase() +
+        " — " +
+        (gave() ? thanks[state.day - 1] : requests[state.day - 1]);
+    else if (pos.z > 0)
+      voice.textContent =
+        "N · Cerrar el día" +
+        (state.ate
+          ? ""
+          : state.hunger === 2
+            ? " · Sin comer no sobrevivirás"
+            : " · Pasarás hambre");
+    else voice.textContent = "Vuelve a casa para comer y cerrar el día";
+    if (
+      ["plant", "give", "eat"].includes(action) &&
+      !state.grain &&
+      !(action === "eat" && state.ate) &&
+      !(action === "give" && gave())
+    )
+      notice.textContent = "No llevas maíz · " + state.field + " en la milpa";
+  }
+  function interact(code) {
+    const action =
+      code === "KeyN" && pos.z > 0
+        ? "sleep"
+        : code === "KeyE"
+          ? station()[0]
           : "";
-}
-function blast(pan, source = flash) {
-  fx.layer(4800, pan, 0.86, 0.21);
-  fx.layer(310, pan, 0.8, 0.88);
-  source.intensity = 9;
-}
-const loading = group(hand, 0, 0, 0),
-  cartridge = group(loading, 0, 0, 0);
-shape(cartridge, gold, 0, 0, 0, 0.009, 0.054, 0.009, tube).rotation.x =
-  Math.PI / 2;
-shape(cartridge, 0xb87d33, 0, 0, 0.027, 0.011, 0.004, 0.011, tube).rotation.x =
-  Math.PI / 2;
-shape(loading, 0xac603c, -0.064, -0.035, 0.049, 0.07, 0.062, 0.12).rotation.y =
-  -0.55;
-for (let i = 0; i < 3; i++)
-  shape(
-    loading,
-    0xc58153,
-    -0.022,
-    -0.014 - i * 0.017,
-    0.024,
-    0.047,
-    0.014,
-    0.026,
-  ).rotation.z = -0.3;
-const gesture = {};
-function animateGun() {
-  reloadPose(gun, gesture);
-  loading.visible = gesture.open > 0.2;
-  cartridge.visible = gesture.roundVisible;
-  loading.position.set(
-    -0.095 - gesture.handX - 0.2 * (1 - gesture.open),
-    -0.024 - gesture.handY + gesture.stumble,
-    0.135 - gesture.handZ * 0.49,
-  );
-
-  const open = gun.cylOpen;
-  hand.position.set(
-    (focus ? 0 : 0.146) - 0.118 * open,
-    (focus ? -0.081 : -0.137) + 0.063 * open,
-    -0.34 + kick * 0.2,
-  );
-  hand.rotation.set(kick, (focus ? 0 : 0.24) - 0.56 * open, open * 0.16);
-  drum.position.x = -open * 0.094;
-  drum.rotation.z = gun.cylAngle;
-  rounds.forEach(
-    (o, i) => (o.material = materials.get(gun.chambers[i] ? gold : iron)),
-  );
-  notice.textContent = isWeaponReady(gun)
-    ? ""
-    : "→  ↓  ↑"
-        .split("  ")
-        .map((a, i) => (gun.rlStep === i ? "【" + a + "】" : a))
-        .join("　") + "　 ·　 R cerrar";
-  $("span").textContent =
-    "● ".repeat(gun.loaded) + "○ ".repeat(6 - gun.loaded) + " / " + gun.reserve;
-  $("i").hidden = !isWeaponReady(gun);
-}
-let last = performance.now();
-function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000);
-  last = now;
-  if (active) {
-    time += dt;
-    fx.update(time, Number($("#volume").value), state.phase !== "day");
-    flash.intensity *= Math.exp(-dt * 24);
-    pos.y += ((keys.has("ControlLeft") ? 0.88 : 1.58) - pos.y) * dt * 12;
-    focus = focus && isWeaponReady(gun);
-    camera.fov += ((focus ? 46 : 65) - camera.fov) * dt * 12;
-    camera.updateProjectionMatrix();
-
-    phase += dt * 3;
-    walk(dt);
-    updateReload(gun, dt, eventSound);
-    kick *= Math.exp(-dt * T.RECOIL_RECOVER);
-    side *= Math.exp(-dt * T.RECOIL_RECOVER);
-    if (state.phase === "raid") threat(dt);
+    if (!act(state, action)) return;
+    sound(action === "pick" ? 265 : 150);
+    if (action === "give" && state.day === 2) gun.reserve += 2;
+    if (state.phase === "lost")
+      return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
+    if (action === "sleep" || action === "wake") {
+      noiseTime = -1;
+      lastNoise = null;
+      pos.set(0, 1.58, 4.1);
+      player.pitch = -0.065;
+      player.yaw = 0;
+      time = 0;
+      if (state.phase === "raid") hp = state.hunger >= 2 ? 1 : 2;
+    }
+    syncScene();
   }
-  lamp.intensity = 9 + Math.sin(time * 13) * 0.62 + Math.sin(time * 6.3) * 0.48;
-  flame.scale.y = 0.27 + Math.sin(time * 16) * 0.038;
-  if (state.phase === "day") {
-    const dusk = Math.min(1, time / 45);
-    light.position.y = 5 - 2.6 * dusk;
-    light.intensity = 3 - 1.1 * dusk;
-    world.background.setRGB(0.91, 0.51 - 0.25 * dusk, 0.19 - 0.12 * dusk);
+  syncScene();
+  function sound(hz, duration = 0.12, power = 0.07) {
+    if (!audio) return;
+    const osc = audio.createOscillator(),
+      gain = audio.createGain(),
+      now = audio.currentTime;
+    osc.type = "sawtooth";
+    osc.frequency.value = hz;
+    osc.frequency.exponentialRampToValueAtTime(32, now + duration);
+    gain.gain.value = power;
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain).connect(fx.out);
+    osc.start();
+    osc.stop(now + duration);
   }
-  aim();
-  if (!ended && active) {
-    if (state.phase === "raid") {
-      animateGun();
-      if (visit.called && !visit.fired && isWeaponReady(gun))
-        notice.textContent = "E · " + offer(state);
-    } else dayFrame();
+  function eventSound(e) {
+    if (e === "opened" || e === "closing" || e === "roundLoaded")
+      fx.layer(e === "closing" ? 1250 : 3400, -0.25, 0.19, 0.17);
+    else if (e === "fired") sound(180, 0.22, 0.18);
+    else sound(e === "stepRejected" ? 90 : 480, 0.085);
   }
-  status.hidden = menu.hidden === false || state.phase === "raid";
-  $("span").hidden = $("i").hidden = state.phase !== "raid" || !active;
-  if (active && state.phase === "raid") $("i").hidden = !isWeaponReady(gun);
-  if (!active) voice.textContent = notice.textContent = "";
-
-  renderer.render(world, camera);
-}
-function recover() {
-  if (!fallback) {
-    const url = new URL(location.href);
-    url.hash = "webgl";
-    location.replace(url);
-    location.reload();
-  } else {
+  function finish(title, line) {
+    ended = true;
+    active = false;
+    document.exitPointerLock();
     menu.hidden = false;
     $("#settings").hidden = true;
-    button.disabled = true;
-    window.failed();
+    $("h1").textContent = title;
+    $("p").textContent = line;
+    $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
+    $("p:last-of-type").textContent =
+      (state.seeds
+        ? "Quedaron " + state.seeds + " sembradas."
+        : "No quedó semilla bajo tierra.") +
+      " " +
+      (state.gifts.length
+        ? "Compartiste con " +
+          state.gifts.map((n) => neighbors[n - 1]).join(", ") +
+          "."
+        : "Nadie recibió maíz.");
+    button.textContent = "VOLVER AL PRIMER DÍA";
+    voice.textContent = "";
+    notice.textContent = "";
   }
+  function enter() {
+    if (ended) return location.reload();
+    if (!fx) {
+      audio = new window.AudioContext();
+      fx = landscape(audio);
+    }
+    audio?.resume();
+    resize();
+    document.body.requestPointerLock();
+  }
+  let firstMotion = false;
+  document.onpointerlockchange = () => {
+    firstMotion = true;
+    active = !!document.pointerLockElement;
+    keys.clear();
+    focus = false;
+    if (!active) audio?.suspend();
+    menu.hidden = active;
+    $("#settings").hidden = ended;
+    if (!active && !ended) button.textContent = "VOLVER";
+  };
+  document.onpointerlockerror = () =>
+    (button.textContent = "INTENTA DE NUEVO EN PANTALLA COMPLETA");
+  window.onmousemove = (e) => {
+    if (!active) return;
+    // Some browsers send the jump from the play button to the locked cursor.
+    if (firstMotion) {
+      firstMotion = false;
+      if (Math.hypot(e.movementX, e.movementY) > 90) return;
+    }
+    if (active)
+      applyLookDelta(
+        player,
+        gun,
+        e.movementX,
+        e.movementY,
+        Number($("#sense").value) * (focus ? 0.55 : 1),
+      );
+  };
+  window.onkeyup = (e) => keys.delete(e.code);
+  window.onkeydown = (e) => {
+    if (!active || e.repeat) return;
+    keys.add(e.code);
+    if (state.phase !== "raid") return interact(e.code);
+    if (e.code === "KeyE" && visit.called && !visit.fired) {
+      const line = settle(state);
+      if (line) finish("El camino", line);
+      else
+        finish(
+          "La deuda",
+          "Mostraste las manos vacías. Se llevaron el revólver en prenda.",
+        );
+      return;
+    }
+    if (e.code === "KeyF") {
+      flame.visible = lamp.visible = !lamp.visible;
+      fx.layer(lamp.visible ? 2800 : 520, -0.38, 0.12, 0.36);
+    }
+    if (e.code === "KeyR") rustle(0.35);
+    if (e.code === "KeyR")
+      (isWeaponReady(gun) ? startReload : cancelReload)(gun, eventSound);
+    const direction = RELOAD_BINDINGS.mobile[e.code];
+    if (direction) reloadInput(gun, direction, eventSound);
+  };
+  function aim() {
+    camera.rotation.set(player.pitch + kick, player.yaw + side, 0, "YXZ");
+    camera.updateMatrixWorld();
+    const b = breathingSway(phase, effort, 1 - hp / 2),
+      f = camera.projectionMatrix.elements[5];
+    const x = (Math.tan(b.yaw) * f) / camera.aspect,
+      y = Math.tan(b.pitch) * f;
+    $("i").style.transform =
+      "translate(" +
+      (x * window.innerWidth) / 2 +
+      "px," +
+      (-y * window.innerHeight) / 2 +
+      "px)";
+    ray.setFromCamera({ x, y }, camera);
+  }
+  window.onmouseup = (e) => {
+    if (e.button === 2) focus = false;
+  };
+  window.oncontextmenu = (e) => e.preventDefault();
+  window.onmousedown = (e) => {
+    if (!active || state.phase !== "raid") return;
+    if (finalDelay > 0) return;
+    if (e.button === 2) {
+      if (!isWeaponReady(gun)) cancelReload(gun, eventSound);
+      else focus = true;
+      return;
+    }
+    if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
+    aim();
+    visit.fired = true;
+    rustle(1.3);
+    blast(0);
+    const live = actors.filter((a) => !a.dead);
+    const hit = ray
+      .intersectObjects([...solid, ...live.map((a) => a.body)])
+      .find(({ object }) => solid.includes(object) || object.visible);
+    kick += T.RECOIL_PITCH;
+    side += (roll() * 2 - 1) * T.RECOIL_YAW;
+    const target = live.find(
+      (a) =>
+        hit &&
+        (hit.object.parent === a.body || hit.object.parent.parent === a.body),
+    );
+    if (target) {
+      target.dead = true;
+      if (live.length === 1) finalDelay = 0.65;
+      else
+        for (const a of live)
+          if (!a.dead) {
+            a.delay = 0;
+            a.alert = 4;
+          }
+    }
+  };
+  function walk(dt) {
+    const delta = new M.Vector3(
+      +keys.has("KeyD") - keys.has("KeyA"),
+      0,
+      +keys.has("KeyS") - keys.has("KeyW"),
+    );
+    effort += (delta.lengthSq() ? 1 - effort : -effort) * dt * 4;
+    delta
+      .normalize()
+      .applyAxisAngle(new M.Vector3(0, 1, 0), player.yaw)
+      .multiplyScalar(
+        dt *
+          movementSpeed(gun, "mobile", keys.has("ShiftLeft") && !focus) *
+          (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
+      );
+    for (const axis of ["x", "z"]) {
+      const old = pos[axis];
+      pos[axis] += delta[axis];
+      if (
+        Math.abs(pos.x) > 6 ||
+        pos.z < -8 ||
+        pos.z > (state.phase === "raid" ? 8 : 5) ||
+        boxes.some((box) => blocked(box, pos))
+      )
+        pos[axis] = old;
+      foot += Math.abs(pos[axis] - old);
+      if (foot > 1.55) {
+        foot = 0;
+        fx.layer(pos.z > 0 ? 370 : 750, 0, 0.16, 0.17);
+        if (keys.has("ShiftLeft")) rustle(0.45);
+      }
+    }
+  }
+  function threat(dt) {
+    if (finalDelay > 0) {
+      for (const a of actors) pose(a, dt, 0);
+      finalDelay -= dt;
+      if (finalDelay <= 0)
+        finish(
+          "El silencio",
+          state.gifts.includes(1)
+            ? "Jacinta vino por su hermano. Dejó las tortillas en el suelo."
+            : "Al alba nadie se atrevió a venir.",
+        );
+      return;
+    }
+    if (pos.z > 7.4)
+      return finish(
+        "Por la acequia",
+        visit.fired
+          ? "Dejaste la casa entre los disparos."
+          : "Te fuiste sin encender otra luz. La casa quedó sola.",
+      );
+    const { hostile, hidden } = conversation(
+      visit,
+      actors,
+      dt,
+      state.gifts.includes(1),
+      contact,
+    );
+    let detected = false;
+    let aiming = false,
+      behind = false;
+    for (const a of actors) {
+      a.glow.intensity *= Math.exp(-dt * 22);
+      if (a.dead) {
+        pose(a, dt, 0);
+        continue;
+      }
+      const before = [a.x, a.z];
+      const origin = new M.Vector3(a.x, 1.55, a.z);
+      const dir = pos.clone().sub(origin),
+        distance = dir.length();
+      ray.set(origin, dir.normalize());
+      const clear =
+        (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > distance;
+      const lit =
+        lamp.visible && pos.z > 0 && pos.z < 5.5 && Math.abs(pos.x) < 4;
+      const heard =
+        noiseTime > time &&
+        lastNoise &&
+        Math.hypot(lastNoise[0] - a.x, lastNoise[1] - a.z) < (clear ? 14 : 8);
+      const visible = sees(a, pos, clear, lit, heard);
+      detected ||= visible || heard || a.alert > 0;
+      if (a.mode !== "cover") {
+        if (visible) {
+          a.seen = [pos.x, pos.z];
+          a.inspect = 0;
+        } else if (a.seen) {
+          remember(a, a.seen, boxes, "search");
+          a.seen = null;
+        } else if (heard) remember(a, lastNoise, boxes, "search");
+      }
+      const wasFollowing = a.trail.length;
+      const action = advance(a, dt, { visible, hostile, heard, lit });
+      if (wasFollowing && !a.trail.length) {
+        const resume = path(boxes, [a.x, a.z], a.route[a.index]);
+        if (resume.length > 1) {
+          a.trail = resume.slice(0, -1);
+          a.mode = "return";
+        }
+      }
+      if (action === "fire") {
+        const cover = chooseCover(a, boxes, ([x, z]) => {
+          const eye = new M.Vector3(x, 1.5, z);
+          const line = pos.clone().sub(eye);
+          ray.set(eye, line.clone().normalize());
+          return (
+            (ray.intersectObjects(solid)[0]?.distance ?? Infinity) >
+            line.length()
+          );
+        });
+        if (cover) remember(a, cover, boxes, "cover");
+      }
+      const pan = -dir.x * Math.cos(player.yaw) + dir.z * Math.sin(player.yaw);
+      if (action === "foot")
+        fx.layer(clear ? 820 : 295, pan, 0.65 / (distance + 1), 0.24);
+      if (action === "windup") fx.layer(3100, pan, 0.12, 0.23);
+      if (action === "fire") {
+        a.glow.position.set(a.x, 1.42, a.z);
+        blast(pan, a.glow);
+        hp--;
+        document.body.animate(
+          [{ background: "#83291caa" }, { background: "transparent" }],
+          350,
+        );
+        if (!hp)
+          return finish(
+            "La madrugada",
+            "Oíste caer el quinqué. Después, nada.",
+          );
+      }
+      if (a.cue.active) {
+        aiming = true;
+        behind = a.z > pos.z;
+      }
+      const [x, z] =
+        visible && a.mode !== "cover"
+          ? [pos.x, pos.z]
+          : (a.trail[0] ?? a.route[a.index]);
+      if (action !== "listen") bearing(a, x, z, dt);
+      pose(a, dt, Math.hypot(a.x - before[0], a.z - before[1]));
+    }
+    contact = detected;
+    if (hidden && !detected)
+      return finish(
+        "Pasaron de largo",
+        visit.fired
+          ? "Se fueron llamando a los suyos. Nadie respondió."
+          : "El último paso se perdió en la acequia. No te encontraron.",
+      );
+    voice.textContent = aiming
+      ? behind
+        ? "VOZ · Detrás de la casa — ¡Al suelo!"
+        : "VOZ · En el patio — ¡Quieto!"
+      : time < 3 && state.gifts.includes(1)
+        ? actors.length > 1
+          ? "JACINTA — Son dos. Uno va por detrás."
+          : "JACINTA — Viene solo. Es mi hermano."
+        : hostile
+          ? visit.quiet > 10
+            ? "VOZ · Camino — Aquí ya no queda nadie."
+            : "La acequia queda detrás de la casa."
+          : visit.called
+            ? "HOMBRE DEL PATIO — Deme maíz y me voy."
+            : "";
+  }
+  function blast(pan, source = flash) {
+    fx.layer(4800, pan, 0.86, 0.21);
+    fx.layer(310, pan, 0.8, 0.88);
+    source.intensity = 9;
+  }
+  const loading = group(hand, 0, 0, 0),
+    cartridge = group(loading, 0, 0, 0);
+  shape(cartridge, gold, 0, 0, 0, 0.009, 0.054, 0.009, tube).rotation.x =
+    Math.PI / 2;
+  shape(
+    cartridge,
+    0xb87d33,
+    0,
+    0,
+    0.027,
+    0.011,
+    0.004,
+    0.011,
+    tube,
+  ).rotation.x = Math.PI / 2;
+  shape(
+    loading,
+    0xac603c,
+    -0.064,
+    -0.035,
+    0.049,
+    0.07,
+    0.062,
+    0.12,
+  ).rotation.y = -0.55;
+  for (let i = 0; i < 3; i++)
+    shape(
+      loading,
+      0xc58153,
+      -0.022,
+      -0.014 - i * 0.017,
+      0.024,
+      0.047,
+      0.014,
+      0.026,
+    ).rotation.z = -0.3;
+  const gesture = {};
+  function animateGun() {
+    reloadPose(gun, gesture);
+    loading.visible = gesture.open > 0.2;
+    cartridge.visible = gesture.roundVisible;
+    loading.position.set(
+      -0.095 - gesture.handX - 0.2 * (1 - gesture.open),
+      -0.024 - gesture.handY + gesture.stumble,
+      0.135 - gesture.handZ * 0.49,
+    );
+
+    const open = gun.cylOpen;
+    hand.position.set(
+      (focus ? 0 : 0.146) - 0.118 * open,
+      (focus ? -0.081 : -0.137) + 0.063 * open,
+      -0.34 + kick * 0.2,
+    );
+    hand.rotation.set(kick, (focus ? 0 : 0.24) - 0.56 * open, open * 0.16);
+    drum.position.x = -open * 0.094;
+    drum.rotation.z = gun.cylAngle;
+    rounds.forEach(
+      (o, i) => (o.material = materials.get(gun.chambers[i] ? gold : iron)),
+    );
+    notice.textContent = isWeaponReady(gun)
+      ? ""
+      : "→  ↓  ↑"
+          .split("  ")
+          .map((a, i) => (gun.rlStep === i ? "【" + a + "】" : a))
+          .join("　") + "　 ·　 R cerrar";
+    $("span").textContent =
+      "● ".repeat(gun.loaded) +
+      "○ ".repeat(6 - gun.loaded) +
+      " / " +
+      gun.reserve;
+    $("i").hidden = !isWeaponReady(gun);
+  }
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (active) {
+      time += dt;
+      fx.update(time, Number($("#volume").value), state.phase !== "day");
+      flash.intensity *= Math.exp(-dt * 24);
+      pos.y += ((keys.has("ControlLeft") ? 0.88 : 1.58) - pos.y) * dt * 12;
+      focus = focus && isWeaponReady(gun);
+      camera.fov += ((focus ? 46 : 65) - camera.fov) * dt * 12;
+      camera.updateProjectionMatrix();
+
+      phase += dt * 3;
+      walk(dt);
+      updateReload(gun, dt, eventSound);
+      kick *= Math.exp(-dt * T.RECOIL_RECOVER);
+      side *= Math.exp(-dt * T.RECOIL_RECOVER);
+      if (state.phase === "raid") threat(dt);
+    }
+    lamp.intensity =
+      9 + Math.sin(time * 13) * 0.62 + Math.sin(time * 6.3) * 0.48;
+    flame.scale.y = 0.27 + Math.sin(time * 16) * 0.038;
+    if (state.phase === "day") {
+      const dusk = Math.min(1, time / 45);
+      light.position.y = 5 - 2.6 * dusk;
+      light.intensity = 3 - 1.1 * dusk;
+      world.background.setRGB(0.91, 0.51 - 0.25 * dusk, 0.19 - 0.12 * dusk);
+    }
+    aim();
+    if (!ended && active) {
+      if (state.phase === "raid") {
+        animateGun();
+        if (visit.called && !visit.fired && isWeaponReady(gun))
+          notice.textContent = "E · " + offer(state);
+      } else dayFrame();
+    }
+    status.hidden = menu.hidden === false || state.phase === "raid";
+    $("span").hidden = $("i").hidden = state.phase !== "raid" || !active;
+    if (active && state.phase === "raid") $("i").hidden = !isWeaponReady(gun);
+    if (!active) voice.textContent = notice.textContent = "";
+
+    renderer.render(world, camera);
+  }
+  function recover() {
+    if (!fallback) {
+      const url = new URL(location.href);
+      url.hash = "webgl";
+      location.replace(url);
+      location.reload();
+    } else {
+      menu.hidden = false;
+      $("#settings").hidden = true;
+      button.disabled = true;
+      window.failed();
+    }
+  }
+  renderer.onDeviceLost = recover;
+  async function init() {
+    await renderer.init();
+    frame(performance.now());
+    button.onclick = enter;
+    button.disabled = false;
+    button.textContent = "ENTRAR";
+    renderer.setAnimationLoop(frame);
+  }
+  const ready = init().catch((e) => {
+    recover();
+    console.error(e);
+  });
+
+  return {
+    ready,
+    state,
+    actors,
+    player,
+    pos,
+    gun,
+    world,
+    camera,
+    visit,
+    ears,
+    plots,
+    hand,
+    drum,
+    loading,
+    cartridge,
+  };
 }
-renderer.onDeviceLost = recover;
-async function init() {
-  await renderer.init();
-  frame(performance.now());
-  button.onclick = enter;
-  button.disabled = false;
-  button.textContent = "ENTRAR";
-  renderer.setAnimationLoop(frame);
-}
-init().catch((e) => {
-  recover();
-  console.error(e);
-});

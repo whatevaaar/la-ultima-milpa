@@ -1,0 +1,207 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createGame } from "./umbral/patio.js";
+
+// Exercise the same input handlers, geometry, intersections, lighting state and clock as the browser.
+// Only pixels, browser chrome and sound output are replaced.
+async function session(seed = 1) {
+  const nodes = new Map();
+  const querySelector = (name) => {
+    if (!nodes.has(name))
+      nodes.set(name, { style: {}, value: 1, textContent: "" });
+    return nodes.get(name);
+  };
+  const body = {
+    append() {},
+    animate() {},
+    requestPointerLock() {
+      document.pointerLockElement = body;
+      document.onpointerlockchange();
+    },
+  };
+  const document = {
+    querySelector,
+    body,
+    exitPointerLock() {
+      document.pointerLockElement = null;
+      document.onpointerlockchange();
+    },
+  };
+  const win = {
+    innerWidth: 960,
+    innerHeight: 540,
+    location: { search: "?seed=" + seed },
+    document,
+  };
+  let frame;
+  const backend = {
+    shadowMap: {},
+    init() {},
+    setSize() {},
+    setAnimationLoop(f) {
+      frame = f;
+    },
+    render(world) {
+      world.updateMatrixWorld(true);
+    },
+  };
+  const game = createGame(win, backend, { layer() {}, update() {} });
+  await game.ready;
+  querySelector("button").onclick();
+  let now = performance.now();
+  function tick(n = 1) {
+    for (let i = 0; i < n; i++) frame((now += 33));
+  }
+  function press(code, n = 1) {
+    win.onkeydown({ code });
+    tick(n);
+    win.onkeyup({ code });
+  }
+  function shoot() {
+    win.onmousedown({ button: 0 });
+    tick();
+  }
+  const title = () => querySelector("h1").textContent;
+  tick();
+  return { ...game, tick, press, shoot, title, win, querySelector };
+}
+async function raid(seed) {
+  const g = await session(seed);
+  const { press, state, ears } = g;
+  press("KeyW", 47);
+  for (let i = 0; i < 4; i++) press("KeyE");
+  assert.equal(ears.filter((e) => e.visible).length, 1);
+  press("KeyS", 36);
+  press("KeyE");
+  assert.ok(state.ate);
+  for (let day = 1; day <= 3; day++) {
+    press("KeyN");
+    if (day < 3) {
+      press("KeyE");
+      press("KeyW", 10);
+      press("KeyE");
+      assert.ok(state.ate);
+    }
+  }
+  assert.equal(state.phase, "raid");
+  assert.equal(state.grain, 1);
+  return g;
+}
+test("La acequia permite salir por detrás sin agredir", async () => {
+  const g = await raid(5);
+  g.press("KeyD", 17);
+  g.press("KeyS", 28);
+  assert.equal(g.title(), "Por la acequia");
+  assert.equal(g.visit.fired, false);
+});
+test("Esconderse a oscuras salva la última mazorca", async () => {
+  const g = await raid(5);
+  g.press("KeyF");
+  g.press("KeyW", 5);
+  g.press("KeyA", 20);
+  g.press("ControlLeft", 1080);
+  assert.equal(g.title(), "Pasaron de largo");
+  assert.equal(g.state.grain, 1);
+  assert.equal(g.gun.loaded, 2);
+});
+test("Sólo se entrega cuando se oye la petición y una sola vez", async () => {
+  const g = await raid(1);
+  g.press("KeyE");
+  assert.equal(g.state.grain, 1);
+  g.tick(185);
+  assert.match(g.querySelector("aside").textContent, /Entregar/);
+  g.press("KeyE");
+  g.press("KeyE");
+  assert.equal(g.title(), "El camino");
+  assert.equal(g.state.grain, 0);
+});
+test("Quedarse expuesto permite al visitante completar el ataque", async () => {
+  const g = await raid(1);
+  g.tick(820);
+  assert.equal(g.title(), "La madrugada");
+});
+for (const seed of [1, 5])
+  test("Un impacto sólo derriba al visitante alcanzado · " + seed, async () => {
+    const g = await raid(seed);
+    g.tick(186);
+    const [a, b] = g.actors;
+    g.player.yaw = Math.atan2(g.pos.x - a.x, g.pos.z - a.z);
+    g.player.pitch = Math.atan2(
+      1.16 - g.pos.y,
+      Math.hypot(g.pos.x - a.x, g.pos.z - a.z),
+    );
+    g.shoot();
+    g.tick(35);
+    assert.equal(a.dead, true);
+    assert.equal(g.gun.loaded, 1);
+    assert.equal(g.visit.fired, true);
+    if (b) {
+      assert.ok(!b.dead);
+      assert.equal(g.title(), "");
+      g.press("KeyE");
+      assert.equal(g.state.grain, 1);
+    } else assert.equal(g.title(), "El silencio");
+  });
+test("La mano muestra el cartucho sólo entre tomar y asentar", async () => {
+  const g = await raid(1);
+  g.press("KeyR", 14);
+  assert.ok(g.loading.visible);
+  g.press("ArrowRight", 5);
+  g.press("ArrowDown", 5);
+  assert.ok(g.cartridge.visible);
+  g.press("ArrowUp", 10);
+  g.press("KeyR", 12);
+  assert.equal(g.gun.loaded, 3);
+  assert.ok(!g.loading.visible);
+});
+
+test("Capturar el ratón descarta el salto inicial y permite apuntar enseguida", async () => {
+  const { win, player } = await session();
+  const start = player.pitch;
+  win.onmousemove({ movementX: 0, movementY: -300 });
+  assert.equal(player.pitch, start);
+  win.onmousemove({ movementX: 0, movementY: 12 });
+  assert.ok(player.pitch < start);
+});
+test("La escala y las prendas cambian entre visitantes sin duplicar el arma", async () => {
+  const g = await session(5);
+  const silhouette = () =>
+    g.actors[0].body.children.filter((o) => o.visible).map((o) => o.id);
+  const jacinta = silhouette();
+  assert.equal(g.actors[0].weapon.visible, false);
+  g.press("KeyN");
+  g.press("KeyE");
+  const tomas = silhouette();
+  g.press("KeyN");
+  g.press("KeyE");
+  const luz = silhouette();
+  assert.notDeepEqual(jacinta, tomas);
+  assert.notDeepEqual(luz, tomas);
+  assert.notDeepEqual(jacinta, luz);
+  assert.equal(g.actors[1].body.visible, false);
+});
+test("El mundo refleja cada mazorca y cada surco ocupado", async () => {
+  const g = await session();
+  g.press("KeyW", 49);
+  for (let left = 4; left >= 0; left--) {
+    g.press("KeyE");
+    assert.equal(g.ears.filter((o) => o.visible).length, left);
+  }
+  g.press("KeyD", 19);
+  g.press("KeyE");
+  assert.equal(g.plots.filter((o) => o.visible).length, 1);
+  assert.equal(g.state.grain, 4);
+});
+
+test("Desde la milpa, mirar a Jacinta comparte sin cosechar otra mazorca", async () => {
+  const g = await session();
+  g.press("KeyW", 49);
+  g.press("KeyE");
+  g.player.yaw = Math.PI / 2;
+  g.tick();
+  assert.match(g.querySelector("aside").textContent, /Compartir con Jacinta/);
+  g.press("KeyE");
+  assert.equal(g.state.field, 4);
+  assert.deepEqual(g.state.gifts, [1]);
+  assert.equal(g.state.grain, 0);
+});
