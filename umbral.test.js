@@ -330,3 +330,15 @@ test("El reloj único sólo gasta luz en compromisos y conserva el saldo si no a
  assert.ok(spendDaylight(s,4));assert.equal(daylightLabel(s.light),"Crepúsculo");
  assert.equal(startDay(2),4);assert.equal(startDay(10),0);
 });
+
+import { kinOutcome, answerKin, advancePeople, harmCharacter, kinRevisit, kinRevisitLine, needsKinAnswer } from "./umbral/game/characters.js";
+test("La verdad no se confunde con una mentira; testimonios del tercer día cambian la relación",()=>{
+ const a=season();a.phase="night";a.night="water";kinOutcome(a,"dead");
+ assert.ok(needsKinAnswer(a));assert.ok(answerKin(a,"lie"));
+ assert.equal(a.people.jacinta.belief,"left");assert.equal(a.people.hermano.alive,false);
+ a.day=3;advancePeople(a);assert.equal(a.people.jacinta.belief,"dead");
+ assert.ok(kinRevisit(a));assert.match(kinRevisitLine(a),/Tomás/);
+ assert.ok(a.people.jacinta.resentment>=3);
+ assert.ok(harmCharacter(a,"jacinta"));assert.ok(!harmCharacter(a,"jacinta"));
+ assert.ok(!kinRevisit(a));assert.equal(a.people.tomas.fear,1);
+});

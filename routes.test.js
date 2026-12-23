@@ -760,3 +760,47 @@ test("Explorar no precipita una redada ni gasta horas de trabajo",async()=>{
  g.press("KeyW",48);g.press("KeyE");
  assert.equal(g.state.light,5);
 });
+
+async function jacintaAfterBrother(){
+ const g=await session(5);
+ g.press("KeyN");g.tick(186);
+ const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
+ g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
+ g.shoot();g.tick(35);
+ assert.equal(g.state.kinOutcome,"dead");
+ g.pos.set(.32,1.58,.8);g.player.yaw=0;g.tick();
+ assert.match(g.querySelector("aside").textContent,/Decir la verdad/);
+ return g;
+}
+test("Jacinta distingue confesión, mentira y silencio y responde en la puerta",async()=>{
+ for(const [key,answer,belief] of [["KeyH","truth","dead"],["KeyV","lie","left"],["KeyG","silence","suspects"]]){
+  const g=await jacintaAfterBrother();g.press(key);
+  assert.equal(g.state.kinAnswer,answer);assert.equal(g.state.people.jacinta.belief,belief);
+  assert.ok(g.state.reply);const count=g.state.events.length;
+  g.press(key);assert.equal(g.state.events.length,count);
+ }
+});
+test("Jacinta puede recibir un disparo real, no reaparece ni vuelve a pedir favores",async()=>{
+ const g=await session(1);g.press("KeyW",49);g.press("KeyQ");
+ const root=g.world.getObjectByName("Jacinta");
+ g.player.yaw=Math.atan2(g.pos.x-root.position.x,g.pos.z-root.position.z);
+ g.player.pitch=Math.atan2(1.12-g.pos.y,Math.hypot(g.pos.x-root.position.x,g.pos.z-root.position.z));
+ g.shoot();
+ assert.equal(g.state.people.jacinta.alive,false);
+ assert.equal(g.state.shots,1);assert.equal(g.gun.loaded,1);
+ assert.ok(g.state.people.tomas.fear>0);
+ g.pos.set(0,1.58,4.1);g.press("KeyN");assert.equal(root.visible,false);
+});
+
+test("Mentirle a Jacinta no borra el hecho y su regreso permite pedir perdón sin comprar su afecto",async()=>{
+ const g=await jacintaAfterBrother();g.press("KeyV");
+ g.press("KeyN");g.press("KeyN");bargain(g);
+ assert.equal(g.state.phase,"night");
+ g.press("KeyN");assert.equal(g.state.day,3);
+ const root=g.world.getObjectByName("Jacinta");assert.ok(root.visible);
+ g.pos.set(-1,1.58,1.9);g.player.yaw=Math.PI/2;g.tick();
+ assert.match(g.querySelector("footer").textContent,/Tomás vio/);
+ const resentment=g.state.people.jacinta.resentment;g.press("KeyH");
+ assert.match(g.querySelector("footer").textContent,/Déjame sola/);
+ assert.equal(g.state.people.jacinta.resentment,resentment);
+});

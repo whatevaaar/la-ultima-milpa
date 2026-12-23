@@ -1,3 +1,4 @@
+import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
 import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
 export const hours = {
@@ -13,6 +14,7 @@ export const hours = {
 export function season(seed = 0) {
   return {
     day: 1,
+    people:createCharacters(),events:[],kinOutcome:"unknown",kinAnswer:"",
     phase: "day",
     field: 5,
     grain: 0,
@@ -56,6 +58,8 @@ export function reason(s, a) {
   if (a === "draw" && !s.well) return "Se secó el pozo";
   if (a === "eat" && s.ate) return "Ya comiste hoy";
   if (a === "pick" && !s.field) return "Sólo queda rastrojo";
+  if (a === "give" && !s.people[dayCharacter(s.day)].alive)return "Ya no vendrá";
+  if(a==="give" && s.people[dayCharacter(s.day)].fear>=2)return "No quiere acercarse";
   if (a === "give" && s.gifts.includes(s.day))
     return neighbors[s.day - 1] + " ya recibió su parte";
   if (a === "hide" && s.cache) return "Hay una mazorca oculta bajo la cama";
@@ -69,7 +73,7 @@ export function reason(s, a) {
   return "";
 }
 export function nightOffer(s) {
-  if (s.reply) return "";
+  if (s.reply || needsKinAnswer(s)) return "";
   if (s.night === "water" && !s.killedKin)
     return s.water ? "Dar un jarro de agua" : "No queda agua";
   if (s.night === "watch") return "Hacer guardia · mañana pierdes 2 h";
@@ -92,9 +96,12 @@ function respond(s) {
 export function act(s, a) {
   if (s.phase === "night") {
     if (a === "answer") return respond(s);
+    if (["truth","lie","silence"].includes(a))return answerKin(s,a);
     if (a !== "wake") return false;
+    if(needsKinAnswer(s))answerKin(s,"silence");
     if (!s.reply && s.night !== "quiet") s.ignored.push(s.night);
     s.day++;
+    advancePeople(s);
     s.ate = false;
     s.phase = "day";
     s.light = startDay(s.fatigue);
@@ -104,6 +111,7 @@ export function act(s, a) {
     return true;
   }
   if (s.phase !== "day") return false;
+  if(a==="apology")return apologize(s);
   if(a==="decline" && !s.gifts.includes(s.day) && !s.declined.includes(s.day)){
     s.declined.push(s.day);
     if(s.grain)s.lies.push(s.day);
@@ -143,6 +151,7 @@ export function act(s, a) {
   if (a === "give") {
     s.grain--;
     s.gifts.push(s.day);
+    giveFavor(s,dayCharacter(s.day));
     if(s.day===2)s.ammoGift=true;
   }
   if (a === "plant") {
@@ -172,7 +181,8 @@ export function resolveEncounter(s, outcome) {
   s.phase = "night";
   const event = (s.day + s.order) % 2 ? "water" : "watch";
   const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
-  s.night = s.day===1 && s.killedKin ? "water" : paid ? "quiet" : event;
+  s.night = s.day===1 && ["dead","wounded"].includes(s.kinOutcome) && s.people.jacinta.alive ? "water" : paid || (event==="water"&&!s.people.jacinta.alive) || (event==="watch"&&!s.people.tomas.alive) ? "quiet" : event;
+  if(s.day===1 && s.killedKin && s.people.jacinta.alive)s.night="water";
   return true;
 }
 
@@ -195,6 +205,9 @@ export function record(s) {
   if (s.ignored.includes("water"))
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  if(s.kinAnswer==="truth")lines.push("Jacinta supo de tu boca lo de su hermano.");
+  if(s.people.jacinta.memories.some(m=>m.event==="testimony"))lines.push("Jacinta descubrió tu silencio o tu mentira.");
+  if(!s.people.jacinta.alive)lines.push("Jacinta no volvió a su casa.");
   if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
   if(s.barricadeBroken)lines.push("La puerta quedó sin tablas.");
   if(s.abandoned)lines.push("Dejaste la casa y lo que habías sembrado.");
@@ -205,11 +218,11 @@ export function record(s) {
   return lines.join(" ");
 }
 export function tribute(s){
-  return (s.day===3 && s.violence>0) || (s.day===1 && s.lies.includes(1)) ? 2 : 1;
+  return (s.day===3 && (s.violence>0 || s.people.jacinta.resentment>=3)) || (s.day===1 && s.lies.includes(1)) ? 2 : 1;
 }
 export function tributeOptions(s){
   const cost=tribute(s), choices=[];
-  if(s.day===3 && s.gifts.includes(3) && !s.lies.includes(3))choices.push("luz");
+  if(s.day===3 && s.gifts.includes(3) && !s.lies.includes(3) && s.people.luz.alive && s.people.luz.fear<2)choices.push("luz");
   if(s.grain>=cost)choices.push("grain");
   if(s.field>=cost)choices.push("field");
   return choices;
@@ -241,5 +254,5 @@ export function abandonProperty(s) {
   } else s.raidLoss = "empty";
 }
 export function jacintaWarned(s) {
-  return !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water") || (s.seeds>0 && s.water>0));
+  return s.people.jacinta.alive && !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water") || (s.seeds>0 && s.water>0));
 }

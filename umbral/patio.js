@@ -1,3 +1,4 @@
+import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter } from "./game/characters.js";
 import { daylightLabel } from "./game/clock.js";
 import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
 import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
@@ -414,13 +415,14 @@ export function createGame(window, backend, effects) {
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
     jacinta.show(
-      day && state.day === 1,
-      state.phase === "night" && state.night === "water",
+      day && state.day === 1 && state.people.jacinta.alive,
+      state.phase === "night" && state.night === "water" && state.people.jacinta.alive,
       Boolean(state.reply),
       time,
     );
-    guest = day ? neighbors3D[state.day] :
-      caller && state.night === "watch" ? neighbors3D[2] : null;
+    if(day && kinRevisit(state)){jacinta.show(true,false,false,time);jacinta.root.position.set(-2.8,0,1.9);}
+    guest = day && state.people[dayCharacter(state.day)].alive ? neighbors3D[state.day] :
+      caller && state.night === "watch" && state.people.tomas.alive ? neighbors3D[2] : null;
     for(const person of neighbors3D.slice(2)){
       person.body.visible=person===guest;
       if(!person.body.visible) continue;
@@ -466,6 +468,7 @@ export function createGame(window, backend, effects) {
   }
   function station() {
     if (state.phase === "night") {
+      if(needsKinAnswer(state) && Math.hypot(pos.x-.32,pos.z+1.35)<2.8)return ["kin","H · Decir la verdad\nV · Mentir\nG · Callar"];
       if (nightOffer(state) && Math.hypot(pos.x - 0.32, pos.z + 1.35) < 2.8) {
         if (state.night === "water" && !state.water)
           return ["", "No queda agua"];
@@ -473,6 +476,7 @@ export function createGame(window, backend, effects) {
       }
       return Math.hypot(pos.x+1.85,pos.z-4.12)<2 ? ["wake","E · Descansar"] : ["",""];
     }
+    if(kinRevisit(state) && lookingAt(-2.8,1.9))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
     if (pos.z > 0) {
       if((Math.hypot(pos.x,pos.z-.6)<1.3 || state.barricade && pos.z<2.9) && lookingAt(0,0))
         return state.barricade?["unbar","E · Quitar las tablas"]:["bar","E · Atrancar la puerta"];
@@ -501,10 +505,10 @@ export function createGame(window, backend, effects) {
           " de agua · En el pozo " +
           state.well,
       ];
-    if (
+    if (state.people[dayCharacter(state.day)].alive && (
       lookingAt(-2.8, -2.5) ||
       (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
-    )
+    ))
       return [
         "give",
         gave()
@@ -533,7 +537,7 @@ export function createGame(window, backend, effects) {
     if(state.phase==="night"){
       const speech=nightSpeech(state);
       if(speech)speak(speech.speaker,speech.line);
-    }else if(action==="give"){
+    }else if(action==="revisit"){speak("Jacinta",kinRevisitLine(state));}else if(action==="give"){
       const speech=neighborSpeech(state);
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
@@ -542,6 +546,8 @@ export function createGame(window, backend, effects) {
   }
   function interact(code) {
     const action =
+      station()[0]==="revisit" && code==="KeyH" ? "apology" :
+      station()[0]==="kin" && ["KeyH","KeyV","KeyG"].includes(code) ? ({KeyH:"truth",KeyV:"lie",KeyG:"silence"})[code] :
       code === "KeyN" && pos.z > 0
         ? state.phase === "night"
           ? "wake"
@@ -657,7 +663,7 @@ export function createGame(window, backend, effects) {
       return;
     }
     if (state.phase !== "raid" && !(drawn && (e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]))) {
-      if(e.code==="KeyE" && drawn)return;
+      if(drawn && ["KeyE","KeyH","KeyV","KeyG"].includes(e.code))return;
       return interact(e.code);
     }
     if(e.code==="KeyH"){encounterAction(visit.fired?"mercy":"ask");return;}
@@ -699,7 +705,7 @@ export function createGame(window, backend, effects) {
   };
   window.oncontextmenu = (e) => e.preventDefault();
   window.onmousedown = (e) => {
-    if (!active || !drawn || !["day","raid"].includes(state.phase)) return;
+    if (!active || !drawn || !["day","raid","night"].includes(state.phase)) return;
     if (finalDelay > 0) return;
     if (e.button === 2) {
       if (!isWeaponReady(gun)) cancelReload(gun, eventSound);
@@ -707,6 +713,8 @@ export function createGame(window, backend, effects) {
       return;
     }
     if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
+    if(state.phase!=="raid" && shootCivilian())return;
+    if(state.phase==="night"){state.shots++;blast(0);return;}
     if(state.phase==="day"){
       act(state,"sleep");
       if(state.phase==="lost")return finish("El hambre","No te quedan fuerzas.");
@@ -736,7 +744,7 @@ export function createGame(window, backend, effects) {
       if(localHit.y<.67 && !target.wounded){
         target.wounded=true;target.stagger=.8;target.cue.active=false;
       }else target.dead = true;
-      if(target.dead && state.day===1 && target===actors[0])state.killedKin=true;
+      if(target.dead && state.day===1 && target===actors[0]){state.killedKin=true;kinOutcome(state,"dead");}
       if (target.dead && live.length === 1) finalDelay = 0.65;
       else
         for (const a of live)
@@ -748,6 +756,23 @@ export function createGame(window, backend, effects) {
     if(hit && !target) markImpact(hit);
     rustle("shot");
   };
+  function civilians(){return [{id:"jacinta",body:jacinta.root},...(guest?[{id:state.phase==="night"?"tomas":dayCharacter(state.day),body:guest.body}]:[])].filter(p=>p.body.visible&&state.people[p.id].alive);}
+  let civilThreat=0;
+  function civilianThreat(dt){
+    const target=focus&&drawn&&civilians().find(p=>lookingAt(p.body.position.x,p.body.position.z)&&passage(boxes,[pos.x,pos.z],[p.body.position.x,p.body.position.z]));
+    civilThreat=target?civilThreat+dt:0;
+    if(target && civilThreat>.6)threatenCharacter(state,target.id);
+  }
+  function shootCivilian(){
+    aim();const people=civilians();
+    const hit=ray.intersectObjects([...solid,...people.map(p=>p.body)]).find(h=>solid.includes(h.object)||h.object.visible);
+    const target=people.find(p=>hit&&p.body.getObjectById(hit.object.id));
+    if(!target)return false;
+    harmCharacter(state,target.id);state.shots++;state.violence++;blast(0);
+    target.body.rotation.x=-Math.PI/2;target.body.position.y=.1;
+    if(state.phase==="night"){state.reply="";state.night="quiet";}
+    return true;
+  }
   const marks=[];
   const chipMaterial=new M.MeshBasicMaterial({color:0x3c3025});
   function markImpact(hit){
@@ -804,7 +829,7 @@ export function createGame(window, backend, effects) {
   function encounterAction(action){
     const live=actors.filter(a=>!a.dead), near=nearbyVisitors();
     const result=intervene(visit,action,{near:near.length>0,drawn,wounded:near.some(a=>a.wounded),alone:live.length===1});
-    if(result==="mercy"){state.sparedKin=state.day===1;endEncounter("mercy","Se fue vivo","Se sujetó la herida y se perdió por la cuesta.");}
+    if(result==="mercy"){if(state.day===1)kinOutcome(state,"wounded");endEncounter("mercy","Se fue vivo","Se sujetó la herida y se perdió por la cuesta.");}
   }
   function canBargain(){
     if(!visit.called || visit.fired || visit.threatened || visit.grace<=0 || focus || !isWeaponReady(gun))return false;
@@ -1075,8 +1100,9 @@ export function createGame(window, backend, effects) {
         if (canBargain()) notice.textContent = offer(state).split("    ").join("\n")+(visit.questioned?"":"\nH · Preguntar por qué vino");
         else if(!drawn && visit.fired && actors.filter(a=>!a.dead).length===1 && nearbyVisitors().some(a=>a.wounded))notice.textContent="H · Dejarlo ir";
       } else {
-        jacinta.update(time,dt,pos);
-        if(guest) greet(guest,dt,pos,state.phase==="day" && gave());
+        civilianThreat(dt);
+        if(state.people.jacinta.alive)jacinta.update(time,dt,pos);
+        if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         if(drawn){
           animateGun(dt);
