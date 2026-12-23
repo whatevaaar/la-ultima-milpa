@@ -1,5 +1,6 @@
 import { rig, pose, wardrobe } from "./figure.js";
 import {
+  investigate,
   conversation,
   sees,
   remember,
@@ -62,7 +63,7 @@ export function createGame(window, backend, effects) {
   const flash = new M.PointLight(0xffa559, 0, 6);
   camera.add(flash);
   let fx = effects,
-    noiseTime = -1,
+    callUntil = -1,
     focus = false,
     foot = 0;
   function resize() {
@@ -371,12 +372,20 @@ export function createGame(window, backend, effects) {
     world.add(a.glow);
   }
   const visit = { called: false, fired: false, quiet: 0, grace: 0 };
-  let lastNoise = null,
+  let call = "",
     finalDelay = 0,
     contact = false;
-  function rustle(seconds) {
-    noiseTime = time + seconds;
-    lastNoise = [pos.x, pos.z];
+  function rustle(kind) {
+    if (state.phase !== "raid") return;
+    const listeners = investigate(actors, boxes, [pos.x, pos.z], kind);
+    const speaker = listeners.find(a => !a.seen);
+    if (!speaker || time < callUntil) return;
+    const place = speaker.z < 0 ? "Patio" : speaker.z > 5 ? "Atrás" : "Casa";
+    const line = listeners.some(a => a.mode === "guard")
+      ? pos.z > 5.5 ? "Cuida el frente." : "Tápale la salida de atrás."
+      : kind === "drum" ? "Oí el fierro." : kind === "shot" ? "De allá vino." : "Ahí va.";
+    call = "HOMBRE · " + place + " — " + line;
+    callUntil = time + 1.9;
   }
   const status = $("header");
   const neighbor = () => neighbors[state.day - 1];
@@ -559,8 +568,7 @@ export function createGame(window, backend, effects) {
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
     if (action === "sleep" || action === "wake") {
-      noiseTime = -1;
-      lastNoise = null;
+      callUntil = -1;
       pos.set(0, 1.58, 4.1);
       player.pitch = -0.065;
       player.yaw = 0;
@@ -662,9 +670,10 @@ export function createGame(window, backend, effects) {
       flame.visible = lamp.visible = !lamp.visible;
       fx.layer(lamp.visible ? 2800 : 520, -0.38, 0.12, 0.36);
     }
-    if (e.code === "KeyR") rustle(0.35);
-    if (e.code === "KeyR")
-      (isWeaponReady(gun) ? startReload : cancelReload)(gun, eventSound);
+    if (e.code === "KeyR") {
+      const handle = isWeaponReady(gun) ? startReload : cancelReload;
+      if (handle(gun, eventSound)) rustle("drum");
+    }
     const direction = RELOAD_BINDINGS.mobile[e.code];
     if (direction) reloadInput(gun, direction, eventSound);
   };
@@ -698,7 +707,7 @@ export function createGame(window, backend, effects) {
     if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
     aim();
     visit.fired = true;
-    rustle(1.3);
+
     blast(0);
     const live = actors.filter((a) => !a.dead);
     const hit = ray
@@ -721,6 +730,7 @@ export function createGame(window, backend, effects) {
             a.alert = 4;
           }
     }
+    rustle("shot");
   };
   function walk(dt) {
     const delta = new M.Vector3(
@@ -728,6 +738,7 @@ export function createGame(window, backend, effects) {
       0,
       +keys.has("KeyS") - keys.has("KeyW"),
     );
+    const sprint = keys.has("ShiftLeft") && !focus && state.hunger < 2 && !keys.has("ControlLeft");
     effort += (delta.lengthSq() ? 1 - effort : -effort) * dt * 4;
     delta
       .normalize()
@@ -737,7 +748,7 @@ export function createGame(window, backend, effects) {
           movementSpeed(
             gun,
             "mobile",
-            keys.has("ShiftLeft") && !focus && state.hunger < 2,
+            sprint,
           ) *
           (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
       );
@@ -755,7 +766,7 @@ export function createGame(window, backend, effects) {
       if (foot > 1.55) {
         foot = 0;
         fx.layer(pos.z > 0 ? 370 : 750, 0, 0.16, 0.17);
-        if (keys.has("ShiftLeft")) rustle(0.45);
+        if (sprint) rustle("run");
       }
     }
   }
@@ -804,12 +815,8 @@ export function createGame(window, backend, effects) {
         (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > distance;
       const lit =
         lamp.visible && pos.z > 0 && pos.z < 5.5 && Math.abs(pos.x) < 4;
-      const heard =
-        noiseTime > time &&
-        lastNoise &&
-        Math.hypot(lastNoise[0] - a.x, lastNoise[1] - a.z) < (clear ? 14 : 8);
-      const visible = sees(a, pos, clear, lit, heard);
-      detected ||= visible || heard || a.alert > 0;
+      const visible = sees(a, pos, clear, lit);
+      detected ||= visible || a.alert > 0;
       if (a.mode !== "cover") {
         if (visible) {
           a.seen = [pos.x, pos.z];
@@ -817,10 +824,10 @@ export function createGame(window, backend, effects) {
         } else if (a.seen) {
           remember(a, a.seen, boxes, "search");
           a.seen = null;
-        } else if (heard) remember(a, lastNoise, boxes, "search");
+        }
       }
       const wasFollowing = a.trail.length;
-      const action = advance(a, dt, { visible, hostile, heard, lit });
+      const action = advance(a, dt, { visible, hostile, lit });
       if (wasFollowing && !a.trail.length) {
         const resume = path(boxes, [a.x, a.z], a.route[a.index]);
         if (resume.length > 1) {
@@ -897,6 +904,7 @@ export function createGame(window, backend, effects) {
           ? behind
             ? "VOZ · Detrás de la casa — ¡Al suelo!"
             : "VOZ · En el patio — ¡Quieto!"
+          : time < callUntil ? call
           : time < 3 && state.gifts.includes(1)
             ? actors.length > 1
               ? "JACINTA — Son dos. Uno va por detrás."

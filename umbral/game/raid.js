@@ -75,7 +75,11 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
   if (a.cue.active) return signal;
   if (a.inspect > 0) {
     a.inspect -= dt;
-    a.yaw += dt * 2.2;
+    if (a.watchDoor) {
+      const goal = a.z > 5 ? Math.PI : 0;
+      const delta = Math.atan2(Math.sin(goal - a.yaw), Math.cos(goal - a.yaw));
+      a.yaw += Math.max(-dt * 4, Math.min(dt * 4, delta));
+    } else a.yaw += dt * 2.2;
     return "listen";
   }
   const [x, z] = a.trail[0] ?? a.route[a.index],
@@ -89,7 +93,8 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
     if (a.trail.length) {
       a.trail.shift();
       if (!a.trail.length) {
-        a.inspect = a.mode === "cover" ? 0.65 : 1.7;
+        a.watchDoor = a.mode === "guard";
+        a.inspect = a.watchDoor ? 5 : a.mode === "cover" ? 0.65 : 1.7;
         a.mode = "patrol";
       }
       return "listen";

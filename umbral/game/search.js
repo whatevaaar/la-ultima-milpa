@@ -73,14 +73,14 @@ export function path(boxes, start, goal, nodes = waypoints) {
   for (let k = last; k > 0; k = prev[k]) route.unshift(points[k]);
   return route;
 }
-export function sees(a, player, clear, lit, noise) {
+export function sees(a, player, clear, lit) {
   if (!clear) return false;
   const dx = player.x - a.x,
     dz = player.z - a.z,
     d = Math.hypot(dx, dz);
   if (d < 1.7) return true;
   const facing = (Math.sin(a.yaw) * dx + Math.cos(a.yaw) * dz) / d;
-  return facing > 0.22 && (lit || noise || d < (player.y < 1.1 ? 2.6 : 4.6));
+  return facing > 0.22 && (lit || d < (player.y < 1.1 ? 2.6 : 4.6));
 }
 export function remember(a, point, boxes, kind) {
   if (a.mode === kind && a.last && length(a.last, point) < 0.8) return;
@@ -122,4 +122,23 @@ export function conversation(raid, actors, dt, warned, detected) {
     canTrade: raid.called && !raid.fired,
     hidden: raid.quiet > 17,
   };
+}
+
+// A sound fixes a location once. Moving quietly afterwards leaves it behind.
+const ranges = { shot: 24, run: 9, drum: 5 };
+export function investigate(actors, boxes, point, kind) {
+  const listeners = actors.filter(a => {
+    if (a.dead || a.mode === "cover") return false;
+    const here = [a.x, a.z];
+    const radius = ranges[kind] * (kind === "shot" || passage(boxes, here, point) ? 1 : 0.6);
+    return length(here, point) <= radius;
+  });
+  for (const a of listeners) {
+    a.alert = 4;
+    if (a.seen) continue;
+    const guard = kind === "shot" && listeners.length > 1 && a === actors[1];
+    const goal = guard ? (point[1] > 5.5 ? [0, -0.7] : [2.55, 6.2]) : point;
+    remember(a, goal, boxes, guard ? "guard" : "search");
+  }
+  return listeners;
 }

@@ -211,3 +211,14 @@ test("Los favores previos pueden dejar la noche en silencio", () => {
   act(s, "wake");
   assert.deepEqual(s.ignored, []);
 });
+
+import { investigate } from "./umbral/game/search.js";
+test("El tambor se oye de cerca y un muro amortigua el ruido", () => {
+  const a = patrol(1)[0];
+  a.x = a.z = 0;
+  const wall = { min: { x: -1, y: 0, z: 1 }, max: { x: 1, y: 2, z: 2 } };
+  assert.equal(investigate([a], [wall], [0, 4], "drum").length, 0);
+  assert.equal(investigate([a], [], [0, 4], "drum").length, 1);
+  assert.equal(sees(a, { x: 0, y: 1, z: 6 }, true, false, true), false);
+  assert.equal(investigate([a], [], [0, 7], "run").length, 1);
+});

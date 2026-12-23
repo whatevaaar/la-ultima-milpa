@@ -283,3 +283,26 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   assert.equal(g.state.alarm, false);
   assert.ok(g.actors[1].delay > 0);
 });
+
+for (const move of [false, true]) {
+  test("Disparar a oscuras y " + (move ? "cambiar de lugar" : "quedarse en el sitio"), async () => {
+    const g = await raid(5);
+    g.press("KeyF");
+    g.shoot();
+    const [first, second] = g.actors;
+    assert.equal(first.mode, "search");
+    assert.equal(second.mode, "guard");
+    assert.match(g.querySelector("footer").textContent, /salida de atrás/);
+    const origin = [g.pos.x, g.pos.z];
+    if (move) {
+      g.press("KeyW", 5);
+      g.press("KeyA", 20);
+    }
+    assert.deepEqual(first.last, origin);
+    g.press("ControlLeft", 370);
+    assert.ok(second.watchDoor && second.inspect > 0);
+    assert.ok(Math.cos(second.yaw) < -0.95);
+    g.press("ControlLeft", 720);
+    assert.equal(g.title(), move ? "Pasaron de largo" : "La madrugada");
+  });
+}
