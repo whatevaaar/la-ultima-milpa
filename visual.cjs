@@ -28,7 +28,9 @@ async function run() {
  if(step==='pozo'){
  app.player.yaw=0;press('KeyE');press('KeyE');press('KeyW',15);app.player.pitch=-.28
  }
+ if(step==='fachada'){app.player.yaw=Math.PI;app.player.pitch=.04}
  if(step==='guardia'){
+ app.player.yaw=0
  press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',22)
  }
  if(step==='noche'){
@@ -83,6 +85,7 @@ async function run() {
       "casa",
       "jacinta",
       "pozo",
+      "fachada",
       "guardia",
       "noche",
       "tambor",

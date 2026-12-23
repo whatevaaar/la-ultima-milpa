@@ -306,3 +306,25 @@ for (const move of [false, true]) {
     assert.equal(g.title(), move ? "Pasaron de largo" : "La madrugada");
   });
 }
+
+test("Tab consulta las provisiones sin consumir luz y al soltarlo despeja la vista", async () => {
+  const g = await session(5);
+  const header = g.querySelector("header");
+  assert.ok(header.hidden);
+  assert.equal(g.querySelector("footer").textContent, "");
+  g.tick(110);
+  assert.ok(header.hidden);
+  let prevented = false;
+  g.win.onkeydown({ code: "Tab", preventDefault() { prevented = true; } });
+  g.tick();
+  assert.ok(prevented);
+  assert.equal(header.hidden, false);
+  assert.match(header.textContent, /6 h de luz/);
+  g.win.onkeyup({ code: "Tab" });
+  g.tick();
+  assert.ok(header.hidden);
+  assert.equal(g.state.light, 6);
+  const earth = g.world.getObjectByName("Tierra");
+  earth.geometry.computeBoundingBox();
+  assert.ok(earth.geometry.boundingBox.max.y > .4);
+});

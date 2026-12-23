@@ -1,3 +1,4 @@
+import { valley, firmament } from "./valley.js";
 import { rig, pose, wardrobe } from "./figure.js";
 import {
   investigate,
@@ -54,6 +55,7 @@ export function createGame(window, backend, effects) {
   world.add(camera);
   world.background = new M.Color(0x233455);
   world.fog = new M.FogExp2(0x243554, 0.038);
+  const sky = firmament(world);
   const seed =
     Number(
       new URLSearchParams(location.search).get("seed") ??
@@ -107,7 +109,7 @@ export function createGame(window, backend, effects) {
     solid.push(obj);
     return obj;
   }
-  shape(world, 0x67524a, 0, -0.06, -4, 60, 0.12, 60);
+  valley({world,shape,wood,tube,material});
   for (const side of [-1, 1]) {
     wall(adobe, side * 2.5, 1.6, 0, 2.8, 3.2, 0.42);
     wall(adobe, side * 4, 1.6, 2.6, 0.25, 3.2, 5.6);
@@ -149,7 +151,7 @@ export function createGame(window, backend, effects) {
   flame.material = new M.MeshBasicMaterial({ color: 0xffeb99 });
   for (const y of [1.08, 1.45])
     shape(world, iron, -1.57, y, 2.28, 0.13, 0.08, 0.13, tube);
-  world.add(new M.HemisphereLight(0xbad8ff, 0x63527c, 0.84));
+  world.add(new M.HemisphereLight(0xffedd7, 0x705377, 0.65));
   const light = new M.DirectionalLight(0xb9dfff, 2);
   light.position.set(5, 6, -8);
   world.add(light);
@@ -205,6 +207,12 @@ export function createGame(window, backend, effects) {
     );
     mountains.position.z = -20 - j * 8;
     world.add(mountains);
+    for (const quarter of [1, 2, 3]) {
+      const range = mountains.clone();
+      range.rotation.y = quarter * Math.PI / 2;
+      range.position.applyAxisAngle(new M.Vector3(0, 1, 0), range.rotation.y);
+      world.add(range);
+    }
   }
   moon.position.y = 7.4;
   for (const x of [-1.68, -1.46])
@@ -218,7 +226,6 @@ export function createGame(window, backend, effects) {
   world.add(stalks);
   for (let row = -10; row <= 10; row++) {
     const x = row * 1.22;
-    shape(world, 0x633c29, x, 0.008, -14, 0.42, 0.03, 16);
     for (let k = 0; k < 5; k++) {
       const z = -7 - k * 2.7 + Math.sin(row + k);
       const h = 0.1 + 0.29 * Math.abs(Math.sin(row * 17 + k));
@@ -387,14 +394,16 @@ export function createGame(window, backend, effects) {
     call = "HOMBRE · " + place + " — " + line;
     callUntil = time + 1.9;
   }
+  let statusUntil = 0;
   const status = $("header");
   const neighbor = () => neighbors[state.day - 1];
   const gave = () => state.gifts.includes(state.day);
   function syncScene() {
     const day = state.phase === "day",
       raid = state.phase === "raid";
+    sky(day,state.light);
     world.background.set(day ? 0xf4be79 : 0x233455);
-    world.fog.color.set(day ? 0xe9b475 : 0x243554);
+    world.fog.color.set(day ? 0xe59962 : 0x243554);
     light.color.set(day ? 0xffdc9c : 0xb9dfff);
     light.intensity = day ? 3 : 2;
     light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
@@ -419,6 +428,7 @@ export function createGame(window, backend, effects) {
     ears.forEach((ear, i) => (ear.visible = i < state.field));
     plots.forEach((plot, i) => (plot.visible = i < state.seeds));
     meal.visible = state.ate;
+    statusUntil = time + 3;
     status.textContent = [
       day
         ? "Día " + state.day + " · " + state.light + " h de luz"
@@ -535,6 +545,7 @@ export function createGame(window, backend, effects) {
         neighbor().toUpperCase() +
         " — " +
         (gave() ? thanks[state.day - 1] : requests[state.day - 1]);
+    else if (state.day === 1 && state.light === 6 && !action) voice.textContent = "";
     else if (pos.z > 0)
       voice.textContent =
         "N · Cerrar el día" +
@@ -543,7 +554,7 @@ export function createGame(window, backend, effects) {
           : state.hunger === 2
             ? " · Sin comer no sobrevivirás"
             : " · Pasarás hambre");
-    else voice.textContent = "Vuelve a casa para comer y cerrar el día";
+    else voice.textContent = state.light < 2 ? "Vuelve a casa para cerrar el día" : "";
     if (state.phase === "day" && pos.z > 0 && !action && state.light < 1)
       notice.textContent = "Se fue la luz. N · Cerrar el día";
     if (action === "pick" && state.light > 0)
@@ -578,6 +589,7 @@ export function createGame(window, backend, effects) {
     syncScene();
   }
   syncScene();
+  statusUntil = -1;
   function sound(hz, duration = 0.12, power = 0.07) {
     if (!audio) return;
     const osc = audio.createOscillator(),
@@ -653,6 +665,7 @@ export function createGame(window, backend, effects) {
   };
   window.onkeyup = (e) => keys.delete(e.code);
   window.onkeydown = (e) => {
+    if (active && e.code === "Tab") e.preventDefault?.();
     if (!active || e.repeat) return;
     keys.add(e.code);
     if (state.phase !== "raid") return interact(e.code);
@@ -1031,7 +1044,8 @@ export function createGame(window, backend, effects) {
           notice.textContent = "E · " + offer(state);
       } else dayFrame();
     }
-    status.hidden = menu.hidden === false || state.phase === "raid";
+    status.hidden = !active || state.phase === "raid" ||
+      (time > statusUntil && !keys.has("Tab"));
     $("span").hidden = $("i").hidden = state.phase !== "raid" || !active;
     if (active && state.phase === "raid") $("i").hidden = !isWeaponReady(gun);
     if (!active) voice.textContent = notice.textContent = "";
