@@ -896,3 +896,13 @@ test("Dormir exige acercarse físicamente a la cama y N ya no adelanta la noche"
  g.press("KeyE");assert.equal(g.state.phase,"raid");
  assert.equal(g.hand.visible,false);
 });
+test("Tras trabajar, se oye una advertencia y llegan visitantes todavía con luz",async()=>{
+ const g=await session(1);
+ g.press("KeyW",48);for(let i=0;i<3;i++)g.press("KeyE");
+ g.press("KeyS",48);g.tick(330);
+ assert.match(g.querySelector("#cue").textContent,/disparo/);
+ g.tick(270);assert.equal(g.state.phase,"raid");assert.ok(g.state.raidDaylight);
+ assert.equal(g.state.hunger,0);assert.equal(g.state.light,3);assert.equal(g.hand.visible,false);
+ bargain(g);assert.equal(g.state.phase,"day");assert.equal(g.state.encounters.length,1);
+ rest(g);assert.equal(g.state.phase,"night");
+});

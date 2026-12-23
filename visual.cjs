@@ -33,6 +33,7 @@ async function run() {
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
  function nightFixture(){app.state.grain++;rest();bargain()}
  window.capture=async step=>{
+ if(step==='amenaza-dia'){app.state.light=3;tick(610);}
  if(step==='cama'){app.pos.set(-.75,1.58,4.12);app.player.yaw=Math.PI/2;app.player.pitch=-.18;tick();}
  if(step==='comal'){app.state.grain=1;app.pos.set(0,1.58,2.7);press('KeyE');for(let i=0;i<3;i++)press('KeyE');tick(60);}
  if(step==='puerta-rota'){
@@ -104,7 +105,7 @@ async function run() {
  }
  tick()
  draw(world,camera)
- return {activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
+ return {raidDaylight:app.state.raidDaylight,activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
  }
  `,
     },
@@ -154,7 +155,8 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="cama"){assert.match(await page.locator("aside").innerText(),/Acostarse/);}
+      if(name==="amenaza-dia"){assert.equal(status.phase,"raid");assert.ok(status.raidDaylight);}
+      else if(name==="cama"){assert.match(await page.locator("aside").innerText(),/Acostarse/);}
       else if(name==="comal"){assert.match(await page.locator("aside").innerText(),/Voltear/);}
       else if(name==="puerta-rota"){
         assert.ok(await page.evaluate(()=>window.capture("puerta-rota-recheck")).then(s=>!s.bar));
@@ -177,7 +179,7 @@ async function run() {
       assert.deepEqual(failures,[]);
       await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
     }
-    if(["cama","comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
+    if(["amenaza-dia","cama","comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -251,6 +253,7 @@ async function run() {
     await fresh(1);await newScene("puerta-rota");
     await fresh(1);await newScene("comal");
     await fresh(1);await newScene("cama");
+    await fresh(1);await newScene("amenaza-dia");
   } finally {
     await browser.close();
   }

@@ -410,3 +410,17 @@ test("La masa se paga una vez; cocinar ambos lados, retirar cruda o quemar cambi
   assert.equal(s.cooking,null);assert.equal(s.grain,0);
  }
 });
+import { pressureTick } from "./umbral/game/pressure.js";
+import { beginDayEncounter } from "./umbral/game/harvest.js";
+test("Un encuentro diurno no consume el descanso ni duplica la redada del mismo día",()=>{
+ const s=season(1);s.light=3;s.grain=1;
+ assert.equal(pressureTick(s,9,1,false),"");
+ assert.equal(pressureTick(s,1,1,false),"warning");
+ assert.equal(pressureTick(s,.1,1,true),"arrive");
+ assert.ok(beginDayEncounter(s));assert.ok(s.raidDaylight);
+ assert.equal(s.hunger,0);assert.ok(resolveEncounter(s,"trade"));
+ assert.equal(s.phase,"day");assert.equal(s.light,3);
+ assert.equal(pressureTick(s,99,1,true),"");
+ assert.ok(act(s,"sleep"));assert.equal(s.phase,"night");assert.equal(s.encounters.length,1);
+ assert.ok(act(s,"wake"));assert.equal(s.day,2);assert.equal(s.pressure.warned,false);
+});

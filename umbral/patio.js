@@ -1,3 +1,4 @@
+import { pressureTick } from "./game/pressure.js";
 import { advanceTortilla, finishTortilla, stepTortilla, tortillaPrompt, tortillaResult, COOK_MIN } from "./game/tortilla.js";
 import { routineGoal, advanceRoutine } from "./game/routines.js";
 import { daylightHUD, earlyHint } from "./game/ui.js";
@@ -32,6 +33,7 @@ import {
   settle,
   abandonProperty,
   resolveEncounter,
+  beginDayEncounter,
   tributeOptions,
   remaining,
   jacintaWarned,
@@ -436,16 +438,16 @@ export function createGame(window, backend, effects) {
   const gave = () => state.gifts.includes(state.day);
   function syncScene() {
     const day = state.phase === "day",
-      raid = state.phase === "raid";
+      raid = state.phase === "raid", litDay=day||state.raidDaylight;
     if (raid && encounterDay !== state.day) beginEncounter();
-    sky(day,state.light);
-    world.background.set(day ? 0xf4be79 : 0x233455);
-    world.fog.color.set(day ? 0xe59962 : 0x243554);
-    light.color.set(day ? 0xffdc9c : 0xb9dfff);
-    light.intensity = day ? 3 : 2;
-    light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
-    moon.visible = !day;
-    lamp.visible = flame.visible = !day;
+    sky(litDay,state.light);
+    world.background.set(litDay ? 0xf4be79 : 0x233455);
+    world.fog.color.set(litDay ? 0xe59962 : 0x243554);
+    light.color.set(litDay ? 0xffdc9c : 0xb9dfff);
+    light.intensity = litDay ? 3 : 2;
+    light.position.set(litDay ? -6 : 4, litDay ? 5 : 7, litDay ? -9 : -10);
+    moon.visible = !litDay;
+    lamp.visible = flame.visible = !litDay;
     hand.visible = drawn;
     if(!day) carry(state,1,0,0,0);
     const caller =
@@ -599,6 +601,7 @@ export function createGame(window, backend, effects) {
     else sound(action === "pick" ? 265 : 150);
     if (action === "give" && state.day === 1) jacinta.give(time);
     if (action === "claim") gun.reserve += 2;
+    if(state.phase==="finished")return finishAfterDays("La última milpa","Al alba quedó lo que pudiste salvar.");
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
     if (action === "sleep" || action === "wake") {
@@ -761,6 +764,7 @@ export function createGame(window, backend, effects) {
     if(state.phase!=="raid" && shootCivilian())return;
     if(state.phase==="night"){state.shots++;blast(0);return;}
     if(state.phase==="day"){
+      if(state.encounters.length>=state.day){state.shots++;blast(0);aim();const hit=ray.intersectObjects(solid)[0];if(hit)markImpact(hit);return;}
       act(state,"sleep");
       if(state.phase==="lost")return finish("El hambre","No te quedan fuerzas.");
       syncScene();
@@ -882,14 +886,18 @@ export function createGame(window, backend, effects) {
     return actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<3.5 &&
       lookingAt(a.x,a.z) && passage(boxes,[pos.x,pos.z],[a.x,a.z]));
   }
+  function finishAfterDays(title,line){
+    if(state.meals<2)finish("Sin fuerzas","Sobreviviste a los hombres, pero ya no puedes sostener la casa.");
+    else if(!remaining(state))finish("La tierra vacía","Comiste y sobreviviste. No queda nada para mañana.");
+    else finish(title,line);
+  }
   function endEncounter(outcome,title,line){
     if (!resolveEncounter(state,outcome)) return;
     if(state.phase==="finished"){
-      if(state.meals<2) finish("Sin fuerzas","Sobreviviste a los hombres, pero ya no puedes sostener la casa.");
-      else if(!remaining(state))finish("La tierra vacía","Comiste y sobreviviste. No queda nada para mañana.");
-      else finish(title,line);
+      finishAfterDays(title,line);
       return;
     }
+    if(state.phase==="day"){focus=false;syncScene();return;}
     pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;
     focus=false;time=0;finalDelay=0;
     syncScene();
@@ -950,7 +958,7 @@ export function createGame(window, backend, effects) {
       const clear =
         (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > distance;
       const lit =
-        lamp.visible && pos.z > 0 && pos.z < 5.5 && Math.abs(pos.x) < 4;
+        state.raidDaylight || lamp.visible && pos.z > 0 && pos.z < 5.5 && Math.abs(pos.x) < 4;
       const visible = sees(a, pos, clear, lit);
       detected ||= visible || a.alert > 0;
       if (a.mode !== "cover") {
@@ -1115,7 +1123,7 @@ export function createGame(window, backend, effects) {
     last = now;
     if (active) {
       time += dt;
-      fx.update(time, Number($("#volume").value), state.phase !== "day");
+      fx.update(time, Number($("#volume").value), state.phase !== "day" && !state.raidDaylight);
       flash.intensity *= Math.exp(-dt * 24);
       pos.y += ((keys.has("ControlLeft") ? 0.88 : 1.58) - pos.y) * dt * 12;
       focus = focus && isWeaponReady(gun);
@@ -1127,6 +1135,14 @@ export function createGame(window, backend, effects) {
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
+      if(state.phase==="day"){
+        const pressure=pressureTick(state,dt,seed,pos.z<-2.5);
+        if(pressure==="warning"){fx.layer(420,-.8,.4,.65);fx.layer(1600,-.8,.16,.3);}
+        if(pressure==="arrive"){
+          if(state.cooking){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
+          if(beginDayEncounter(state)){time=0;syncScene();}
+        }
+      }
       if (state.phase === "raid") threat(dt);
     }
     lamp.intensity =
@@ -1158,6 +1174,7 @@ export function createGame(window, backend, effects) {
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         cookingFrame(dt);
+        if(state.phase==="day"&&state.pressure.warned&&state.encounters.length<state.day)cue.textContent="Un disparo por la cuesta";
         if(drawn){
           animateGun(dt);
           notice.textContent=isWeaponReady(gun)?"Q · Guardar el arma":"";

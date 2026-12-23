@@ -1,3 +1,4 @@
+import { createPressure } from "./pressure.js";
 import { startTortilla } from "./tortilla.js";
 import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
@@ -20,6 +21,7 @@ export function season(seed = 0) {
     propertyState:createPropertyState(),
     people:createCharacters(),events:[],kinOutcome:"unknown",kinAnswer:"",
     phase: "day",
+    pressure:createPressure(),raidDaylight:false,
     field: 5,
     grain: 0,
     seeds: 0,
@@ -111,6 +113,7 @@ export function act(s, a) {
     s.ate = false;
     s.phase = "day";
     s.light = startDay(s.fatigue);
+    s.pressure=createPressure();
     s.fatigue = 0;
     s.reply = "";
     s.night = "";
@@ -133,8 +136,9 @@ export function act(s, a) {
   }
   if (a === "sleep") {
     if (!s.ate) s.hunger++;
-    s.phase = s.hunger === 3 ? "lost" : "raid";
-    s.raidLoss = null;
+    if(s.hunger===3)s.phase="lost";
+    else if(s.encounters.length>=s.day)nightAfterEncounter(s);
+    else{s.phase="raid";s.raidLoss=null;}
     return true;
   }
   if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
@@ -180,16 +184,21 @@ export function resolveEncounter(s, outcome) {
   if (s.phase !== "raid") return false;
   s.encounters.push(outcome);
   if (outcome === "fight") s.violence++;
-  if (s.day === 3) {
-    s.phase = "finished";
-    return true;
-  }
-  s.phase = "night";
+  if(s.raidDaylight){s.raidDaylight=false;s.phase="day";return true;}
+  nightAfterEncounter(s);
+  return true;
+}
+export function beginDayEncounter(s){
+ if(s.phase!=="day"||s.encounters.length>=s.day||s.cooking)return false;
+ s.phase="raid";s.raidDaylight=true;s.raidLoss=null;return true;
+}
+function nightAfterEncounter(s){
+  if(s.day===3){s.phase="finished";return;}
+  s.phase="night";
   const event = (s.day + s.order) % 2 ? "water" : "watch";
   const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
   s.night = s.day===1 && ["dead","wounded"].includes(s.kinOutcome) && s.people.jacinta.alive ? "water" : paid || (event==="water"&&!s.people.jacinta.alive) || (event==="watch"&&!s.people.tomas.alive) ? "quiet" : event;
   if(s.day===1 && s.killedKin && s.people.jacinta.alive)s.night="water";
-  return true;
 }
 
 export function record(s) {
