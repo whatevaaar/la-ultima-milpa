@@ -31,7 +31,7 @@ async function run() {
  }
  function rest(){if(app.hand.visible)press('KeyQ');app.pos.set(-.75,1.58,4.12);app.player.yaw=0;app.player.pitch=-.065;press('KeyE');}
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
- function nightFixture(){app.state.grain++;rest();bargain()}
+ function nightFixture(){cook();app.state.grain++;rest();bargain()}
  window.capture=async step=>{
  if(step==='arma-enfundada'){rest();tick(185);}
  if(step==='duelo-social'){app.state.kinOutcome='dead';app.state.kinAnswer='lie';app.state.people.hermano.alive=false;nightFixture();rest();tick(120);app.pos.set(-1.4,1.58,-3.1);app.player.yaw=Math.PI/2;app.player.pitch=-.12;tick();}
