@@ -15,7 +15,7 @@ export function makeHands(hand,loading){
     const point=t=>wrist.map((x,i)=>x+t*(end[i]-x));
     stroke(skin,wrist,point(.52),.041,.056);
     stroke(cloth,point(.42),end,.063,.084);
-    for(const t of [.42,.46,.52])stroke(t===.46?0x906045:cloth,point(t),point(t+.024),.066);
+    for(const [t,color] of [[.42,cloth],[.46,0x906045],[.52,cloth]])stroke(color,point(t),point(t+.024),.066);
   }
   carving(hand,"Derecha",mat,parts=>{
     sleeve(parts,[.044,-.107,.101],[.097,-.26,.293]);

@@ -12,9 +12,9 @@ export function makeJacinta(world){
   const part=(parent,name,build)=>carving(parent,name,material,build);
   part(root,"Enaguas",({loft,bead,stroke})=>{
     loft(0x674336,[[.115,.286,.217],[.42,.25,.19],[.82,.195,.155],[.99,.15,.12]],40,.085);
-    for(const y of [.138,.158,.205]){
+    for(const [y,color] of [[.138,0xc59661],[.158,ink],[.205,0xc59661]]){
       const r=.306-y*.12;
-      loft(y===.158 ? ink : 0xc59661,[[y,r,r*.766],[y+.012,r,r*.766]],40,.085);
+      loft(color,[[y,r,r*.766],[y+.012,r,r*.766]],40,.085);
     }
     for(const s of [-1,1]){
       const x=s*.11,z=.04+s*.04;
