@@ -25,9 +25,14 @@ async function run() {
  if(step==='jacinta'){
  press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
  }
+ if(step==='pozo'){
+ app.player.yaw=0;press('KeyE');press('KeyE');press('KeyW',15);app.player.pitch=-.28
+ }
+ if(step==='guardia'){
+ press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',22)
+ }
  if(step==='noche'){
- app.player.yaw=0;press('KeyE');press('KeyE');press('KeyS',36);press('KeyE')
- press('KeyN');press('KeyE');press('KeyN');press('KeyE');press('KeyN');tick(150)
+ press('KeyE');press('KeyE');press('KeyN');press('KeyE');press('KeyN');tick(150)
  }
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
  tick()
@@ -74,17 +79,32 @@ async function run() {
     await page.getByText("ENTRAR", { exact: true }).click();
     await page.waitForFunction(() => document.pointerLockElement !== null);
     fs.mkdirSync("frames", { recursive: true });
-    for (const name of ["casa", "jacinta", "noche", "tambor"]) {
+    for (const name of [
+      "casa",
+      "jacinta",
+      "pozo",
+      "guardia",
+      "noche",
+      "tambor",
+    ]) {
       const status = await page.evaluate((n) => window.capture(n), name);
       console.log(name, status);
       assert.equal(
         status.phase,
-        ["noche", "tambor"].includes(name) ? "raid" : "day",
+        name === "guardia"
+          ? "night"
+          : ["noche", "tambor"].includes(name)
+            ? "raid"
+            : "day",
       );
       if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
       if (name === "jacinta")
         assert.match(await page.locator("footer").innerText(), /JACINTA/);
-      assert.equal(status.field, status.phase === "day" ? 5 : 3);
+      if (name === "pozo")
+        assert.match(await page.locator("aside").innerText(), /Sacar/);
+      if (name === "guardia")
+        assert.match(await page.locator("aside").innerText(), /guardia/);
+      assert.equal(status.field, ["casa", "jacinta"].includes(name) ? 5 : 3);
       assert.deepEqual(failures, []);
       if (name === "tambor") assert.ok(status.round);
       await page.screenshot({

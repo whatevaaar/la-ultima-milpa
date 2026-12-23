@@ -41,9 +41,14 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
 import { season, act, settle } from "./umbral/game/harvest.js";
 test("Cinco mazorcas, tres días y una sola redada", () => {
   const s = season();
-  for (let i = 0; i < 5; i++) assert.ok(act(s, "pick"));
-  assert.equal(act(s, "pick"), false);
+  for (let i = 0; i < 3; i++) assert.ok(act(s, "pick"));
   for (let d = 1; d <= 3; d++) {
+    if (d === 2) {
+      assert.ok(act(s, "draw"));
+      assert.ok(act(s, "pick"));
+      assert.ok(act(s, "pick"));
+      assert.equal(act(s, "pick"), false);
+    }
     assert.ok(act(s, "eat"));
     assert.equal(act(s, "eat"), false);
     if (d === 1) assert.ok(act(s, "plant"));
@@ -176,4 +181,33 @@ test("La oferta depende de la llegada y disparar la cancela", () => {
   assert.ok(!conversation(s, a, 16, true, false).hidden);
   assert.ok(!conversation(s, a, 1, true, true).hidden);
   assert.ok(conversation(s, a, 18, true, false).hidden);
+});
+test("Ni el agua ni la luz se cobran cuando falla una labor", () => {
+  const s = season();
+  for (const a of ["pick", "pick", "pick", "plant", "plant"])
+    assert.ok(act(s, a));
+  const before = { ...s };
+  assert.equal(act(s, "eat"), false);
+  assert.equal(act(s, "draw"), false);
+  assert.deepEqual(s, before);
+  act(s, "sleep");
+  act(s, "wake");
+  assert.equal(act(s, "eat"), false);
+  assert.equal(s.light, 6);
+  assert.ok(act(s, "draw"));
+  assert.equal(s.water, 2);
+  assert.equal(s.well, 1);
+  assert.ok(act(s, "draw"));
+  assert.equal(s.well, 0);
+  assert.equal(s.water, 3);
+  assert.ok(act(s, "eat"));
+  assert.equal(s.light, 0);
+});
+test("Los favores previos pueden dejar la noche en silencio", () => {
+  const s = season(2);
+  for (const a of ["pick", "give", "sleep"]) assert.ok(act(s, a));
+  assert.equal(s.night, "quiet");
+  assert.equal(act(s, "answer"), false);
+  act(s, "wake");
+  assert.deepEqual(s.ignored, []);
 });

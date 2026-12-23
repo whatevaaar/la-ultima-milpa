@@ -1,5 +1,14 @@
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
-export function season() {
+export const hours = {
+  pick: 1,
+  eat: 2,
+  give: 1,
+  plant: 1,
+  draw: 2,
+  hide: 2,
+  alarm: 2,
+};
+export function season(seed = 0) {
   return {
     day: 1,
     phase: "day",
@@ -9,34 +18,139 @@ export function season() {
     ate: false,
     hunger: 0,
     gifts: [],
+    light: 6,
+    water: 2,
+    well: 3,
+    cache: 0,
+    alarm: false,
+    answered: [],
+    ignored: [],
+    order: seed % 2,
+    night: "",
+    reply: "",
+    fatigue: 0,
   };
 }
-export function act(s, action) {
+export function reason(s, a) {
+  if (!(a in hours)) return "";
+  if (a === "draw" && s.water >= 3) return "La jarra está llena";
+  if (a === "draw" && !s.well) return "Se secó el pozo";
+  if (a === "eat" && s.ate) return "Ya comiste hoy";
+  if (a === "pick" && !s.field) return "Sólo queda rastrojo";
+  if (a === "give" && s.gifts.includes(s.day))
+    return neighbors[s.day - 1] + " ya recibió su parte";
+  if (a === "hide" && s.cache) return "Hay una mazorca oculta bajo la cama";
+  if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
+  if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
+  if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
+    return "No llevas maíz · " + s.field + " en la milpa";
+  if (["plant", "eat"].includes(a) && !s.water)
+    return "Jarra vacía · Pozo al fondo, entre los muros";
+  return "";
+}
+export function nightOffer(s) {
+  if (s.reply) return "";
+  if (s.night === "water")
+    return s.water ? "Dar un jarro de agua" : "No queda agua";
+  if (s.night === "watch") return "Hacer guardia · mañana pierdes 2 h";
+  return "";
+}
+function respond(s) {
+  if (s.reply || !nightOffer(s)) return false;
+  if (s.night === "water") {
+    if (!s.water) return false;
+    s.water--;
+    s.reply = "JACINTA — Si vienen, los entretengo en la cuesta.";
+  } else {
+    s.fatigue = 2;
+    s.reply = "TOMÁS — Anda a descansar. Ya tendí las latas por ti.";
+    s.alarm = true;
+  }
+  s.answered.push(s.night);
+  return true;
+}
+export function act(s, a) {
   if (s.phase === "night") {
-    if (action !== "wake") return false;
+    if (a === "answer") return respond(s);
+    if (a !== "wake") return false;
+    if (!s.reply && s.night !== "quiet") s.ignored.push(s.night);
     s.day++;
     s.ate = false;
     s.phase = "day";
+    s.light = 6 - s.fatigue;
+    s.fatigue = 0;
+    s.reply = "";
+    s.night = "";
     return true;
   }
   if (s.phase !== "day") return false;
-  if (action === "pick" && s.field) {
-    s.field--;
+  if (a === "recover" && s.cache) {
     s.grain++;
+    s.cache--;
     return true;
   }
-  if (action === "sleep") {
+  if (a === "sleep") {
     if (!s.ate) s.hunger++;
     s.phase = s.hunger === 3 ? "lost" : s.day === 3 ? "raid" : "night";
+    if (s.phase === "night") {
+      const event = (s.day + s.order) % 2 ? "water" : "watch";
+      const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
+      s.night = paid ? "quiet" : event;
+    }
     return true;
   }
-  if (!s.grain) return false;
-  if (action === "eat" && !s.ate) s.ate = true;
-  else if (action === "plant") s.seeds++;
-  else if (action === "give" && !s.gifts.includes(s.day)) s.gifts.push(s.day);
-  else return false;
-  s.grain--;
+  if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
+  s.light -= hours[a];
+  if (a === "pick") {
+    s.field--;
+    s.grain++;
+  }
+  if (a === "draw") {
+    const n = Math.min(2, 3 - s.water, s.well);
+    s.well -= n;
+    s.water += n;
+  }
+  if (a === "alarm") s.alarm = true;
+  if (a === "hide") {
+    s.grain--;
+    s.cache++;
+  }
+  if (a === "give") {
+    s.grain--;
+    s.gifts.push(s.day);
+  }
+  if (a === "plant") {
+    s.grain--;
+    s.water--;
+    s.seeds++;
+  }
+  if (a === "eat") {
+    s.grain--;
+    s.water--;
+    s.ate = true;
+  }
   return true;
+}
+export function record(s) {
+  const lines = [];
+  if (s.seeds)
+    lines.push(
+      s.seeds === 1
+        ? "Quedó una semilla en tierra húmeda."
+        : "Quedaron " + s.seeds + " semillas en tierra húmeda.",
+    );
+  else lines.push("El surco quedó vacío.");
+  if (s.cache) lines.push("Bajo la cama quedó maíz para mañana.");
+  if (s.gifts.length)
+    lines.push(
+      "Compartiste con " +
+        s.gifts.map((n) => neighbors[n - 1]).join(", ") +
+        ".",
+    );
+  if (s.ignored.includes("water"))
+    lines.push("Jacinta volvió con el jarro vacío.");
+  if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  return lines.join(" ");
 }
 export function settle(s) {
   if (s.phase !== "raid") return "";

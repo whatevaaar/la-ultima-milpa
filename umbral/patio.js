@@ -7,7 +7,17 @@ import {
   bearing,
   path,
 } from "./game/search.js";
-import { season, neighbors, act, settle } from "./game/harvest.js";
+import { buildWell } from "./well.js";
+import {
+  hours,
+  reason,
+  nightOffer,
+  record,
+  season,
+  neighbors,
+  act,
+  settle,
+} from "./game/harvest.js";
 import * as M from "three/webgpu";
 import { materialFactory } from "./print.js";
 import { corn, interior, dryLand } from "./details.js";
@@ -291,6 +301,7 @@ export function createGame(window, backend, effects) {
   furnish({ world, shape, wall, tube, wood, iron, visitor });
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
+  const showWell = buildWell({ world, shape, wall, tube, wood, iron });
   const actors = patrol(seed);
   for (const [i, a] of actors.entries()) {
     a.body = i ? visitor.clone() : visitor;
@@ -307,7 +318,12 @@ export function createGame(window, backend, effects) {
     pos = camera.position,
     ray = new M.Raycaster();
   pos.set(0, 1.58, 4.1);
-  batchHouse(M, world, cube, new Set([...ears, ...plots, meal, flame, moon]));
+  batchHouse(
+    M,
+    world,
+    cube,
+    new Set([...ears, ...plots, ...showWell.cans, meal, flame, moon]),
+  );
   world.traverse((o) => {
     if (!o.isMesh || o === moon || o === flame) return;
     o.receiveShadow = true;
@@ -330,7 +346,8 @@ export function createGame(window, backend, effects) {
     audio,
     phase = 0,
     effort = 0;
-  const state = season();
+  const state = season(seed);
+  let alarmUntil = -1;
   const requests = [
     "Me quedan dos bocas y una sola tortilla.",
     "Ayer comieron mis hijos. Hoy les toca a mis viejos.",
@@ -375,7 +392,10 @@ export function createGame(window, backend, effects) {
     moon.visible = !day;
     lamp.visible = flame.visible = !day;
     hand.visible = pistol.visible = raid;
-    visitor.visible = day || raid;
+    const caller =
+      state.phase === "night" && state.night !== "quiet" && !state.reply;
+    visitor.visible = day || raid || caller;
+    showWell.update(state);
     visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
     for (const a of actors) {
       if (a.body !== visitor) a.body.visible = raid;
@@ -384,21 +404,21 @@ export function createGame(window, backend, effects) {
         a.weapon.visible = true;
       }
     }
-    for (const a of actors) a.dress(day ? state.day : 0);
+    if (caller) visitor.position.set(0.32, 0, -1.35);
+    for (const a of actors)
+      a.dress(day ? state.day : caller ? (state.night === "water" ? 1 : 2) : 0);
     ears.forEach((ear, i) => (ear.visible = i < state.field));
     plots.forEach((plot, i) => (plot.visible = i < state.seeds));
     meal.visible = state.ate;
-    status.textContent =
-      "DÍA " +
-      state.day +
-      " / 3   ·   Maíz " +
-      state.grain +
-      "   ·   Siembra " +
-      state.seeds +
-      "   ·   " +
-      (state.ate ? "Ya comiste" : "Sin comer") +
-      "   ·   Ayunos " +
-      state.hunger;
+    status.textContent = [
+      day
+        ? "Día " + state.day + " · " + state.light + " h de luz"
+        : "Noche " + state.day,
+      "Maíz " + state.grain,
+      "Agua " + state.water,
+      "Siembra " + state.seeds,
+      state.ate ? "Ya comiste" : "Ayunos " + state.hunger,
+    ].join("   ·   ");
   }
   function lookingAt(x, z) {
     const dx = x - pos.x,
@@ -410,12 +430,27 @@ export function createGame(window, backend, effects) {
     );
   }
   function station() {
-    if (state.phase === "night") return ["wake", "E · Amanecer"];
+    if (state.phase === "night") {
+      if (nightOffer(state) && Math.hypot(pos.x - 0.32, pos.z + 1.35) < 2.8) {
+        if (state.night === "water" && !state.water)
+          return ["wake", "E · Amanecer"];
+        return ["answer", "E · " + nightOffer(state)];
+      }
+      return ["wake", "E · Amanecer"];
+    }
     if (pos.z > 0) {
+      if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
+        return ["alarm", "E · Colgar latas en la salida trasera"];
+      if (Math.hypot(pos.x + 1.85, pos.z - 4.12) < 1.45)
+        return state.cache
+          ? ["recover", "E · Recuperar maíz oculto"]
+          : ["hide", "E · Ocultar una mazorca bajo la cama"];
       if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
         return [
           "eat",
-          state.ate ? "Ya comiste hoy" : "E · Hacer tortillas y comer  −1",
+          state.ate
+            ? "Ya comiste hoy"
+            : "E · Hacer tortillas y comer · −1 maíz y agua",
         ];
       return [
         "",
@@ -426,6 +461,14 @@ export function createGame(window, backend, effects) {
             : "La milpa quedó vacía",
       ];
     }
+    if (Math.hypot(pos.x, pos.z + 6.94) < 1.67)
+      return [
+        "draw",
+        "E · Sacar " +
+          Math.min(2, state.well, 3 - state.water) +
+          " de agua · En el pozo " +
+          state.well,
+      ];
     if (
       lookingAt(-2.8, -2.5) ||
       (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
@@ -440,7 +483,7 @@ export function createGame(window, backend, effects) {
       lookingAt(3, -2.5) ||
       (pos.x > 1.45 && Math.hypot(pos.x - 3, pos.z + 2.5) < 1.85)
     )
-      return ["plant", "E · Sembrar junto al azadón  −1"];
+      return ["plant", "E · Sembrar · −1 maíz y agua"];
     if (Math.hypot(pos.x, pos.z + 3.4) < 2.05)
       return [
         "pick",
@@ -448,10 +491,7 @@ export function createGame(window, backend, effects) {
           ? "E · Cortar una mazorca  ·  Quedan " + state.field
           : "Sólo queda rastrojo",
       ];
-    return [
-      "",
-      "Vecino a la izquierda · Milpa al centro · Siembra a la derecha al salir",
-    ];
+    return ["", "Pozo al fondo · Vecino a la izquierda · Siembra a la derecha"];
   }
   function dayFrame() {
     const [action, label] = station();
@@ -459,14 +499,28 @@ export function createGame(window, backend, effects) {
       pos.x - visitor.position.x,
       pos.z - visitor.position.z,
     );
-    notice.textContent = label;
-    if (action === "wake") {
-      voice.textContent = gave()
-        ? neighbor().toUpperCase() + " — " + thanks[state.day - 1]
-        : [
-            "Al anochecer oíste a Jacinta cerrar su puerta.",
-            "Tomás pasó de largo. Se oían espuelas detrás.",
-          ][state.day - 1];
+    notice.textContent =
+      reason(state, action) ||
+      label + (hours[action] ? " · " + hours[action] + " h" : "");
+    if (state.phase === "night") {
+      const near = action === "answer";
+      if (state.reply) voice.textContent = state.reply;
+      else if (state.night === "quiet")
+        voice.textContent = "El viento arrastra una hoja por el patio.";
+      else {
+        const request =
+          state.night === "water"
+            ? "JACINTA — ¿Te queda agua? Mi hijo arde."
+            : "TOMÁS — Vi dos huellas. ¿Velas conmigo?";
+        voice.textContent =
+          request +
+          " · " +
+          (near
+            ? "N · No abrir"
+            : state.night === "water" && !state.water
+              ? "La jarra está vacía"
+              : "Acércate a la puerta para responder");
+      }
     } else if (action === "give")
       voice.textContent =
         neighbor().toUpperCase() +
@@ -481,23 +535,26 @@ export function createGame(window, backend, effects) {
             ? " · Sin comer no sobrevivirás"
             : " · Pasarás hambre");
     else voice.textContent = "Vuelve a casa para comer y cerrar el día";
-    if (
-      ["plant", "give", "eat"].includes(action) &&
-      !state.grain &&
-      !(action === "eat" && state.ate) &&
-      !(action === "give" && gave())
-    )
-      notice.textContent = "No llevas maíz · " + state.field + " en la milpa";
+    if (state.phase === "day" && pos.z > 0 && !action && state.light < 1)
+      notice.textContent = "Se fue la luz. N · Cerrar el día";
+    if (action === "pick" && state.light > 0)
+      voice.textContent =
+        "Pozo entre los muros · Siembra a la derecha · Cocina en casa";
   }
   function interact(code) {
     const action =
-      code === "KeyN" && pos.z > 0
-        ? "sleep"
+      code === "KeyN" && (state.phase === "night" || pos.z > 0)
+        ? state.phase === "night"
+          ? "wake"
+          : "sleep"
         : code === "KeyE"
           ? station()[0]
           : "";
     if (!act(state, action)) return;
-    sound(action === "pick" ? 265 : 150);
+    if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
+    else if (action === "sleep" && state.night && state.night !== "quiet")
+      fx.layer(275, -0.28, 0.66, 0.37);
+    else sound(action === "pick" ? 265 : 150);
     if (action === "give" && state.day === 2) gun.reserve += 2;
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
@@ -542,16 +599,7 @@ export function createGame(window, backend, effects) {
     $("h1").textContent = title;
     $("p").textContent = line;
     $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
-    $("p:last-of-type").textContent =
-      (state.seeds
-        ? "Quedaron " + state.seeds + " sembradas."
-        : "No quedó semilla bajo tierra.") +
-      " " +
-      (state.gifts.length
-        ? "Compartiste con " +
-          state.gifts.map((n) => neighbors[n - 1]).join(", ") +
-          "."
-        : "Nadie recibió maíz.");
+    $("p:last-of-type").textContent = record(state);
     button.textContent = "VOLVER AL PRIMER DÍA";
     voice.textContent = "";
     notice.textContent = "";
@@ -686,7 +734,11 @@ export function createGame(window, backend, effects) {
       .applyAxisAngle(new M.Vector3(0, 1, 0), player.yaw)
       .multiplyScalar(
         dt *
-          movementSpeed(gun, "mobile", keys.has("ShiftLeft") && !focus) *
+          movementSpeed(
+            gun,
+            "mobile",
+            keys.has("ShiftLeft") && !focus && state.hunger < 2,
+          ) *
           (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
       );
     for (const axis of ["x", "z"]) {
@@ -731,7 +783,7 @@ export function createGame(window, backend, effects) {
       visit,
       actors,
       dt,
-      state.gifts.includes(1),
+      state.gifts.includes(1) || state.answered.includes("water"),
       contact,
     );
     let detected = false;
@@ -788,6 +840,19 @@ export function createGame(window, backend, effects) {
         });
         if (cover) remember(a, cover, boxes, "cover");
       }
+      if (
+        state.alarm &&
+        Math.abs(a.x - 2.55) < 0.8 &&
+        Math.abs(a.z - 5.35) < 0.35
+      ) {
+        state.alarm = false;
+        showWell.update(state);
+        alarmUntil = time + 2.3;
+        a.delay = 1.6;
+        a.cue.active = false;
+        sound(1450, 0.38, 0.15);
+        fx.layer(3200, 0.65, 0.3, 0.53);
+      }
       const pan = -dir.x * Math.cos(player.yaw) + dir.z * Math.sin(player.yaw);
       if (action === "foot")
         fx.layer(clear ? 820 : 295, pan, 0.65 / (distance + 1), 0.24);
@@ -825,21 +890,24 @@ export function createGame(window, backend, effects) {
           ? "Se fueron llamando a los suyos. Nadie respondió."
           : "El último paso se perdió en la acequia. No te encontraron.",
       );
-    voice.textContent = aiming
-      ? behind
-        ? "VOZ · Detrás de la casa — ¡Al suelo!"
-        : "VOZ · En el patio — ¡Quieto!"
-      : time < 3 && state.gifts.includes(1)
-        ? actors.length > 1
-          ? "JACINTA — Son dos. Uno va por detrás."
-          : "JACINTA — Viene solo. Es mi hermano."
-        : hostile
-          ? visit.quiet > 10
-            ? "VOZ · Camino — Aquí ya no queda nadie."
-            : "La acequia queda detrás de la casa."
-          : visit.called
-            ? "HOMBRE DEL PATIO — Deme maíz y me voy."
-            : "";
+    voice.textContent =
+      alarmUntil > time
+        ? "Latas en la puerta trasera"
+        : aiming
+          ? behind
+            ? "VOZ · Detrás de la casa — ¡Al suelo!"
+            : "VOZ · En el patio — ¡Quieto!"
+          : time < 3 && state.gifts.includes(1)
+            ? actors.length > 1
+              ? "JACINTA — Son dos. Uno va por detrás."
+              : "JACINTA — Viene solo. Es mi hermano."
+            : hostile
+              ? visit.quiet > 10
+                ? "VOZ · Camino — Aquí ya no queda nadie."
+                : "La acequia queda detrás de la casa."
+              : visit.called
+                ? "HOMBRE DEL PATIO — Deme maíz y me voy."
+                : "";
   }
   function blast(pan, source = flash) {
     fx.layer(4800, pan, 0.86, 0.21);
@@ -942,7 +1010,7 @@ export function createGame(window, backend, effects) {
       9 + Math.sin(time * 13) * 0.62 + Math.sin(time * 6.3) * 0.48;
     flame.scale.y = 0.27 + Math.sin(time * 16) * 0.038;
     if (state.phase === "day") {
-      const dusk = Math.min(1, time / 45);
+      const dusk = 1 - state.light / 6;
       light.position.y = 5 - 2.6 * dusk;
       light.intensity = 3 - 1.1 * dusk;
       world.background.setRGB(0.91, 0.51 - 0.25 * dusk, 0.19 - 0.12 * dusk);

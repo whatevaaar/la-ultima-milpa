@@ -78,7 +78,12 @@ async function raid(seed) {
     press("KeyN");
     if (day < 3) {
       press("KeyE");
-      press("KeyW", 10);
+      if (day === 1) {
+        press("KeyW", 64);
+        press("KeyE");
+        assert.equal(state.water, 3);
+        press("KeyS", 54);
+      } else press("KeyW", 10);
       press("KeyE");
       assert.ok(state.ate);
     }
@@ -204,4 +209,77 @@ test("Desde la milpa, mirar a Jacinta comparte sin cosechar otra mazorca", async
   assert.equal(g.state.field, 4);
   assert.deepEqual(g.state.gifts, [1]);
   assert.equal(g.state.grain, 0);
+});
+
+test("Guardia con Tomás instala las latas a cambio de dos horas del segundo día", async () => {
+  const g = await session(5);
+  g.press("KeyN");
+  assert.equal(g.state.night, "watch");
+  g.press("KeyW", 23);
+  assert.match(g.querySelector("aside").textContent, /guardia/);
+  g.press("KeyE");
+  assert.ok(g.state.alarm);
+  g.press("KeyE");
+  assert.equal(g.state.day, 2);
+  assert.equal(g.state.light, 4);
+});
+test("Jacinta puede llevarse agua o irse con el jarro vacío", async () => {
+  for (const answer of [true, false]) {
+    const g = await session(2);
+    g.press("KeyN");
+    assert.equal(g.state.night, "water");
+    g.press("KeyW", 23);
+    if (answer) g.press("KeyE");
+    g.press("KeyN");
+    assert.equal(g.state.day, 2);
+    assert.equal(g.state.water, answer ? 1 : 2);
+    assert.deepEqual(answer ? g.state.answered : g.state.ignored, ["water"]);
+  }
+});
+test("La cama conserva una mazorca que se puede recuperar sin duplicarla", async () => {
+  const g = await session(2);
+  g.press("KeyW", 48);
+  g.press("KeyE");
+  g.press("KeyS", 48);
+  g.press("KeyA", 5);
+  g.press("KeyE");
+  assert.equal(g.state.cache, 1);
+  assert.equal(g.state.grain, 0);
+  g.press("KeyN");
+  g.press("KeyE");
+  g.press("KeyA", 5);
+  g.press("KeyE");
+  assert.equal(g.state.cache, 0);
+  assert.equal(g.state.grain, 1);
+});
+test("El segundo visitante activa las latas una sola vez mientras te ocultas", async () => {
+  const g = await session(5);
+  g.press("KeyW", 48);
+  g.press("KeyE");
+  g.press("KeyS", 37);
+  g.press("KeyE");
+  g.press("KeyN");
+  g.press("KeyW", 23);
+  g.press("KeyE");
+  g.press("KeyE");
+  assert.equal(g.state.alarm, true);
+  g.press("KeyN");
+  g.press("KeyE");
+  g.press("KeyN");
+  assert.equal(g.state.phase, "raid");
+  g.press("KeyF");
+  g.press("KeyW", 5);
+  g.press("KeyA", 20);
+  g.win.onkeydown({ code: "ControlLeft" });
+  let heard = false;
+  for (let n = 0; n < 680; n++) {
+    g.tick();
+    if (g.querySelector("footer").textContent.includes("Latas")) {
+      heard = true;
+      break;
+    }
+  }
+  assert.ok(heard);
+  assert.equal(g.state.alarm, false);
+  assert.ok(g.actors[1].delay > 0);
 });

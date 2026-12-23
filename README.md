@@ -28,4 +28,10 @@ La luz direccional proyecta sombras. El quinqué afecta a la detección dentro d
 
 - `npm test` ejecuta la simulación de las rutas completas con cámara, geometría, eventos de entrada e intersecciones de Three.js. Sustituye el navegador, los píxeles y el audio.
 - `browser.cjs` comprueba la compilación publicada localmente, desde la captura del puntero hasta el desenlace y un fallo de carga.
-- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar cuatro momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
+- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar seis momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
+
+## El agua y la noche
+
+Cada mañana hay seis horas de luz, salvo después de hacer guardia. Caminar no gasta luz. Cortar una mazorca, sembrarla o compartirla cuesta una hora. Cocinar, ocultar maíz bajo la cama, preparar las latas o ir a sacar agua cuesta dos. La jarra contiene dos medidas al empezar y admite tres. El pozo, entre los muros al fondo de la milpa, sólo tiene tres medidas para toda la partida. Sembrar y cocinar gastan una cada vez.
+
+En las primeras dos noches puedes ir a la puerta y pulsar E para ayudar, o dejar pasar la noche. La semilla 5 da prioridad a la visita de Tomás y la 2 a la de Jacinta. Según tus preparativos puede que nadie necesite acudir. Dos ayunos impiden correr y dejan un solo punto de salud para la redada.
