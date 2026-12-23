@@ -106,10 +106,10 @@ export function bearing(a, x, z, dt) {
 }
 
 // A visitor must get within speaking distance before a bargain is possible.
-export function conversation(raid, actors, dt, warned, detected) {
+export function conversation(raid, actors, dt, warned, detected, player) {
   if (
     !raid.called &&
-    actors.some((a) => !a.dead && a.z >= -3.9 && a.z < 0 && Math.abs(a.x) < 2)
+    actors.some((a) => !a.dead && ((a.z >= -3.9 && a.z < 0 && Math.abs(a.x) < 2) || (player && Math.hypot(a.x-player.x,a.z-player.z)<2.5)))
   ) {
     raid.called = true;
     raid.grace = warned ? 12 : 7;

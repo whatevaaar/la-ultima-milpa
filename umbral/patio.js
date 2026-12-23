@@ -1,3 +1,4 @@
+import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
 import { makeJacinta } from "./jacinta.js";
 import { valley, firmament } from "./valley.js";
 import { makeHands, carryMaize } from "./hands.js";
@@ -340,16 +341,6 @@ export function createGame(window, backend, effects) {
     aimThreat = 0;
   const state = season(seed);
   let alarmUntil = -1;
-  const requests = [
-    "Me quedan dos bocas y una sola tortilla.",
-    "Ayer comieron mis hijos. Hoy les toca a mis viejos.",
-    "Los del camino ya vienen cobrando. ¿Me das una para el viaje?",
-  ];
-  const thanks = [
-    "Vi un hombre en la cuesta. Si vuelve te aviso.",
-    "Te dejo mis dos cartuchos en la mesa.",
-    "Si vienen, yo respondo por ti.",
-  ];
   for (const a of actors) {
     a.glow = new M.PointLight(0xffa65b, 0, 5);
     world.add(a.glow);
@@ -460,6 +451,7 @@ export function createGame(window, backend, effects) {
       return Math.hypot(pos.x+1.85,pos.z-4.12)<2 ? ["wake","E · Descansar"] : ["",""];
     }
     if (pos.z > 0) {
+      if(state.ammoGift && Math.hypot(pos.x-1.45,pos.z-1.76)<1.6)return ["claim","E · Recoger los dos cartuchos"];
       if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
         return ["alarm", "E · Colgar latas en la salida trasera"];
       if (Math.hypot(pos.x + 1.85, pos.z - 4.12) < 1.45)
@@ -520,30 +512,14 @@ export function createGame(window, backend, effects) {
     notice.textContent =
       reason(state, action) ||
       label + (hours[action] ? " · " + hours[action] + " h" : "");
-    if (state.phase === "night") {
-      const near = action === "answer";
-      if (state.reply) voice.textContent = state.reply;
-      else if (state.night === "quiet")
-        voice.textContent = "El viento arrastra una hoja por el patio.";
-      else {
-        const request =
-          state.night === "water"
-            ? "JACINTA — ¿Te queda agua? Mi hijo arde."
-            : "TOMÁS — Vi dos huellas. ¿Velas conmigo?";
-        voice.textContent =
-          request +
-          " · " +
-          (near
-            ? "N · No abrir"
-            : state.night === "water" && !state.water
-              ? "La jarra está vacía"
-              : "Acércate a la puerta para responder");
-      }
-    } else if (action === "give")
-      voice.textContent =
-        neighbor().toUpperCase() +
-        " — " +
-        (gave() ? thanks[state.day - 1] : requests[state.day - 1]);
+    if(state.phase==="night"){
+      const speech=nightSpeech(state);
+      voice.textContent=speech ? speech.speaker.toUpperCase()+" — "+speech.line : "";
+    }else if(action==="give"){
+      const speech=neighborSpeech(state);
+      voice.textContent=speech.speaker.toUpperCase()+" — "+speech.line;
+      if(!gave() && !state.declined.includes(state.day)) notice.textContent+="  ·  V No tengo";
+    }
     else if (state.day === 1 && state.light === 6 && !action) voice.textContent = "";
     else if (pos.z > 0)
       voice.textContent =
@@ -568,14 +544,14 @@ export function createGame(window, backend, effects) {
           : "sleep"
         : code === "KeyE"
           ? station()[0]
-          : "";
+          : code==="KeyV" && state.phase==="day" && station()[0]==="give" ? "decline" : "";
     if (!act(state, action)) return;
     if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
     else if (action === "sleep" && state.night && state.night !== "quiet")
       fx.layer(275, -0.28, 0.66, 0.37);
     else sound(action === "pick" ? 265 : 150);
     if (action === "give" && state.day === 1) jacinta.give(time);
-    if (action === "give" && state.day === 2) gun.reserve += 2;
+    if (action === "claim") gun.reserve += 2;
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
     if (action === "sleep" || action === "wake") {
@@ -751,6 +727,7 @@ export function createGame(window, backend, effects) {
       if(localHit.y<.67 && !target.wounded){
         target.wounded=true;target.stagger=.8;target.cue.active=false;
       }else target.dead = true;
+      if(target.dead && state.day===1 && target===actors[0])state.killedKin=true;
       if (target.dead && live.length === 1) finalDelay = 0.65;
       else
         for (const a of live)
@@ -802,6 +779,7 @@ export function createGame(window, backend, effects) {
         pos.z > (state.phase === "raid" ? 8 : 5) ||
         (guest && Math.hypot(pos.x-guest.body.position.x,pos.z-guest.body.position.z)<.61) ||
         (jacinta.root.visible && Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<.61) ||
+        (state.phase==="raid" && actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<.8)) ||
         boxes.some((box) => blocked(box, pos))
       )
         pos[axis] = old;
@@ -837,8 +815,8 @@ export function createGame(window, backend, effects) {
       if (finalDelay <= 0)
         endEncounter("fight",
           "El silencio",
-          state.gifts.includes(1)
-            ? "Jacinta vino por su hermano. Dejó las tortillas en el suelo."
+          state.killedKin
+            ? "Jacinta no volvió a pedirte nada."
             : "Al alba nadie se atrevió a venir.",
         );
       return;
@@ -862,6 +840,7 @@ export function createGame(window, backend, effects) {
       dt,
       jacintaWarned(state),
       contact,
+      pos,
     );
     let detected = false;
     let aiming = false,
@@ -893,7 +872,8 @@ export function createGame(window, backend, effects) {
         }
       }
       const wasFollowing = a.trail.length;
-      const action = advance(a, dt, { visible, hostile, lit });
+      const hold=clear && distance < (hostile ? .9 : 2.15);
+      const action = advance(a, dt, { visible, hostile, lit, hold });
       if (wasFollowing && !a.trail.length) {
         const resume = path(boxes, [a.x, a.z], a.route[a.index]);
         if (resume.length > 1) {
@@ -984,9 +964,7 @@ export function createGame(window, backend, effects) {
                 ? "VOZ · Camino — Aquí ya no queda nadie."
                 : "La acequia queda detrás de la casa."
               : visit.called
-                ? state.field
-                  ? "HOMBRE DEL PATIO — Deme maíz o corto el que queda afuera."
-                  : "HOMBRE DEL PATIO — Deme maíz y me voy."
+                ? "HOMBRE DEL PATIO — "+visitorSpeech(state)
                 : "";
   }
   function blast(pan, source = flash) {

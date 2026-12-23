@@ -37,6 +37,10 @@ export function season(seed = 0) {
     lostGrain: 0,
     abandoned: false,
     wounded: false,
+    declined: [],
+    lies: [],
+    killedKin: false,
+    ammoGift: false,
   };
 }
 export function reason(s, a) {
@@ -58,7 +62,7 @@ export function reason(s, a) {
 }
 export function nightOffer(s) {
   if (s.reply) return "";
-  if (s.night === "water")
+  if (s.night === "water" && !s.killedKin)
     return s.water ? "Dar un jarro de agua" : "No queda agua";
   if (s.night === "watch") return "Hacer guardia · mañana pierdes 2 h";
   return "";
@@ -68,10 +72,10 @@ function respond(s) {
   if (s.night === "water") {
     if (!s.water) return false;
     s.water--;
-    s.reply = "JACINTA — Si vienen, los entretengo en la cuesta.";
+    s.reply = "Gracias. No le digas al niño cómo está la cosa.";
   } else {
     s.fatigue = 2;
-    s.reply = "TOMÁS — Anda a descansar. Ya tendí las latas por ti.";
+    s.reply = "Ya puse las latas atrás. Si suenan, me despiertas.";
     s.alarm = true;
   }
   s.answered.push(s.night);
@@ -92,6 +96,12 @@ export function act(s, a) {
     return true;
   }
   if (s.phase !== "day") return false;
+  if(a==="decline" && !s.gifts.includes(s.day) && !s.declined.includes(s.day)){
+    s.declined.push(s.day);
+    if(s.grain)s.lies.push(s.day);
+    return true;
+  }
+  if(a==="claim" && s.ammoGift){s.ammoGift=false;return true;}
   if (a === "recover" && s.cache) {
     s.grain++;
     s.cache--;
@@ -122,6 +132,7 @@ export function act(s, a) {
   if (a === "give") {
     s.grain--;
     s.gifts.push(s.day);
+    if(s.day===2)s.ammoGift=true;
   }
   if (a === "plant") {
     s.grain--;
@@ -150,7 +161,7 @@ export function resolveEncounter(s, outcome) {
   s.phase = "night";
   const event = (s.day + s.order) % 2 ? "water" : "watch";
   const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
-  s.night = paid ? "quiet" : event;
+  s.night = s.day===1 && s.killedKin ? "water" : paid ? "quiet" : event;
   return true;
 }
 
@@ -181,11 +192,11 @@ export function record(s) {
   return lines.join(" ");
 }
 export function tribute(s){
-  return s.day===3 && s.violence>0 ? 2 : 1;
+  return (s.day===3 && s.violence>0) || (s.day===1 && s.lies.includes(1)) ? 2 : 1;
 }
 export function tributeOptions(s){
   const cost=tribute(s), choices=[];
-  if(s.day===3 && s.gifts.includes(3))choices.push("luz");
+  if(s.day===3 && s.gifts.includes(3) && !s.lies.includes(3))choices.push("luz");
   if(s.grain>=cost)choices.push("grain");
   if(s.field>=cost)choices.push("field");
   return choices;
@@ -217,5 +228,5 @@ export function abandonProperty(s) {
   } else s.raidLoss = "empty";
 }
 export function jacintaWarned(s) {
-  return s.gifts.includes(1) || s.answered.includes("water");
+  return !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water"));
 }

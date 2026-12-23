@@ -59,7 +59,7 @@ export function patrol(seed) {
   }));
 }
 // Only a visible target can be fired on. A sound keeps the search active.
-export function advance(a, dt, { visible, heard, hostile, lit }) {
+export function advance(a, dt, { visible, heard, hostile, lit, hold }) {
   if (a.dead) return "down";
   if(a.stagger>0){a.stagger-=dt;return "listen";}
   a.delay -= dt;
@@ -77,6 +77,7 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
     return signal;
   }
   if (a.cue.active) return signal;
+  if(hold)return "wait";
   if (a.inspect > 0) {
     a.inspect -= dt;
     if (a.watchDoor) {

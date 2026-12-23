@@ -562,3 +562,47 @@ test("Elegir entregar la cosecha en pie conserva el alimento que llevas",async()
   assert.equal(g.state.field,0);
   assert.equal(g.title(),"El camino");
 });
+
+test("Mentir con maíz en la mano cambia lo que exige el hermano de Jacinta",async()=>{
+ const g=await session(5);
+ g.press("KeyW",49);g.press("KeyE");g.player.yaw=Math.PI/2;
+ g.press("KeyV");
+ assert.deepEqual(g.state.lies,[1]);
+ assert.match(g.querySelector("footer").textContent,/Te vi cortar/);
+ g.player.yaw=0;g.press("KeyS",49);g.press("KeyN");
+ g.tick(185);
+ assert.match(g.querySelector("footer").textContent,/Dame dos/);
+});
+test("Los tiros de Tomás se recogen físicamente y sólo una vez",async()=>{
+ const g=await session(5);
+ Object.assign(g.state,{day:2,grain:1});
+ g.press("KeyW",49);g.player.yaw=Math.PI/2;g.press("KeyE");
+ assert.equal(g.gun.reserve,2);
+ assert.ok(g.world.getObjectByName("Cartuchos de Tomás").visible);
+ g.pos.set(1.2,1.58,1.8);g.press("KeyE");
+ assert.equal(g.gun.reserve,4);
+ assert.ok(!g.world.getObjectByName("Cartuchos de Tomás").visible);
+ g.press("KeyE");assert.equal(g.gun.reserve,4);
+});
+test("Si matas al hermano la visita de Jacinta ya no es un intercambio",async()=>{
+ const g=await session(5);
+ g.press("KeyN");g.tick(186);
+ const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
+ g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
+ g.shoot();g.tick(35);
+ assert.ok(g.state.killedKin);
+ assert.equal(g.state.phase,"night");
+ assert.match(g.querySelector("footer").textContent,/Dónde quedó mi hermano/);
+ assert.equal(g.state.night,"water");
+});
+
+test("El visitante no atraviesa la cámara mientras habla",async()=>{
+ const g=await raid(1);
+ g.press("KeyW",34);
+ let nearest=Infinity;
+ for(let n=0;n<170;n++){
+  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
+  nearest=Math.min(nearest,Math.hypot(a.x-g.pos.x,a.z-g.pos.z));
+ }
+ assert.ok(nearest>1.5);
+});
