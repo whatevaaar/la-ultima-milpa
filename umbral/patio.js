@@ -3,7 +3,7 @@ import { advanceTortilla, finishTortilla, stepTortilla, tortillaPrompt, tortilla
 import { routineGoal, advanceRoutine } from "./game/routines.js";
 import { daylightHUD, earlyHint } from "./game/ui.js";
 import { breakDoor, registerMark } from "./game/property-state.js";
-import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter } from "./game/characters.js";
+import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter, shareTestimony } from "./game/characters.js";
 import { daylightLabel } from "./game/clock.js";
 import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
 import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
@@ -173,6 +173,9 @@ export function createGame(window, backend, effects) {
   const dough=shape(comal,0xe1bc82,0,.06,0,.18,.015,.18,tube);
   dough.name="Masa";
   dough.material=dough.material.clone();dough.visible=false;
+  const specks=group(comal,0,.069,0);
+  for(let i=0;i<6;i++)shape(specks,0x754522,Math.sin(i*2.4)*.068,0,Math.cos(i*2.4)*.068,.013,.004,.018,tube);
+  specks.visible=false;
   const lamp = new M.PointLight(0xff963e, 12, 7);
   lamp.position.set(-1.57, 1.29, 2.28);
   world.add(lamp);
@@ -324,6 +327,12 @@ export function createGame(window, backend, effects) {
   const property = buildProperty({ world, group, shape, tube, wood, iron, gold });
   const plots = property.plots;
   const jacinta = makeJacinta(world);
+  const memorial=group(world,-4.7,0,-3.4);memorial.name="Tierra removida y cruz";
+  shape(memorial,0x5b4631,0,.035,0,.56,.08,.86,tube);
+  shape(memorial,wood,0,.45,-.27,.065,.86,.065);
+  shape(memorial,wood,0,.65,-.27,.4,.065,.065);
+  memorial.visible=false;
+  let sceneKey="",socialLineUntil=-1;
   const carry = carryMaize(camera);
   const actors = patrol(seed,2);
   const neighbors3D = [null, null, figure(world,"Tomas"), figure(world,"Luz")];
@@ -414,7 +423,7 @@ export function createGame(window, backend, effects) {
   function cookFeedback(result){
     if(!result)return;
     if(["cooked","raw","burnt","abandoned"].includes(result)){
-      mealUntil=time+4;property.update(state);dough.visible=false;
+      mealUntil=time+4;property.update(state);dough.visible=false;specks.visible=false;
       if(priorCookingView){Object.assign(player,priorCookingView);priorCookingView=null;}
       fx.layer(result==="burnt"?1800:560,0,.2,.35);
     }else fx.layer(result==="flip"?1100:750,-.2,.17,.13);
@@ -428,7 +437,9 @@ export function createGame(window, backend, effects) {
         const scale=c.stage==="press"?.10+c.presses*.032:.196;
         dough.scale.set(scale,c.stage==="press"?.04-c.presses*.009:.012,scale);
         dough.material.color.set(c.elapsed>3.2?0x9a5b2f:c.elapsed>=COOK_MIN?0xc89252:0xe9d0a1);
+        specks.visible=c.stage!=="press"&&c.elapsed>=COOK_MIN;
         notice.textContent=tortillaPrompt(c);
+        notice.dataset.mode="cooking";
       }
     }
     if(!state.cooking&&time<mealUntil)cue.textContent=tortillaResult(state.tortillas.at(-1)?.result);
@@ -450,21 +461,30 @@ export function createGame(window, backend, effects) {
     lamp.visible = flame.visible = !litDay;
     hand.visible = drawn;
     if(!day) carry(state,1,0,0,0);
+    const grieving=day&&state.day===2&&state.people.jacinta.alive&&["dead","wounded"].includes(state.kinOutcome);
+    const key=state.day+":"+state.phase;
+    const sameScene=key===sceneKey;
+    sceneKey=key;
+    if(!sameScene)socialLineUntil=-1;
+    const oldJacinta=jacinta.root.visible?jacinta.root.position.clone():null;
+    memorial.visible=state.kinOutcome==="dead"&&(state.people.jacinta.belief==="dead"||state.day>=3);
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
     jacinta.show(
-      day && state.day === 1 && state.people.jacinta.alive,
+      day && (state.day === 1 || grieving) && state.people.jacinta.alive,
       state.phase === "night" && state.night === "water" && state.people.jacinta.alive,
       Boolean(state.reply),
       time,
     );
     if(day && kinRevisit(state)){jacinta.show(true,false,false,time);jacinta.root.position.set(-2.8,0,1.9);}
+    if(grieving)jacinta.root.position.set(-4.5,0,-3.4);
+    if(sameScene&&oldJacinta&&jacinta.root.visible)jacinta.root.position.copy(oldJacinta);
     guest = day && state.people[dayCharacter(state.day)].alive ? neighbors3D[state.day] :
       caller && state.night === "watch" && state.people.tomas.alive ? neighbors3D[2] : null;
     for(const person of neighbors3D.slice(2)){
       person.body.visible=person===guest;
       if(!person.body.visible) continue;
-      person.body.position.set(day?-2.8:.32,0,day?-2.5:-1.35);
+      if(!sameScene)person.body.position.set(day?-2.8:.32,0,day?-2.5:-1.35);
       if(!person.initialized || person.day!==day){
         person.body.rotation.y=day?1.1:0;
         person.initialized=true;
@@ -515,7 +535,7 @@ export function createGame(window, backend, effects) {
       }
       return atBed() ? ["wake","E · Dormir hasta el alba"] : ["",""];
     }
-    if(kinRevisit(state) && lookingAt(-2.8,1.9))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
+    if(kinRevisit(state) && lookingAt(jacinta.root.position.x,jacinta.root.position.z))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
     if (pos.z > 0) {
       if((Math.hypot(pos.x,pos.z-.6)<1.3 || state.barricade && pos.z<2.9) && lookingAt(0,0))
         return state.barricade?["unbar","E · Quitar las tablas"]:state.propertyState.doorDamaged?["repair","E · Recuperar tablas y reparar"]:["bar","E · Atrancar la puerta"];
@@ -573,6 +593,7 @@ export function createGame(window, backend, effects) {
   }
   function dayFrame(dt) {
     const [action,label]=station();
+    notice.dataset.mode="";
     carry(state,dt,effort,time,Number(action==="give"));
     notice.textContent=reason(state,action)||label+(hours[action] && label.startsWith("E")?" · "+hours[action]+" h":"");
     speak();
@@ -1166,14 +1187,24 @@ export function createGame(window, backend, effects) {
         civilianThreat(dt);
         if(state.phase==="day" && !kinRevisit(state)){
           for(const person of civilians()){
-            const goal=routineGoal(state.people[person.id],state.day,[-2.8,-2.5]);
-            advanceRoutine(person.body.position,goal,dt);
+            const grieving=person.id==="jacinta"&&state.day===2&&["dead","wounded"].includes(state.kinOutcome);
+            const talked=state.people.jacinta.memories.some(m=>m.event==="testimony"||m.event==="truth");
+            const goal=routineGoal(state.people[person.id],state.day,[-2.8,-2.5],{
+              grieving,talked,light:state.light,time,gifted:state.people[person.id].memories.some(m=>m.day===state.day&&m.event==="help")
+            });
+            advanceRoutine(person.body.position,goal,dt,(a,b)=>passage(boxes,a,b));
+            if(grieving&&guest&&Math.hypot(person.body.position.x-guest.body.position.x,person.body.position.z-guest.body.position.z)<1.35&&time>1&&shareTestimony(state)){
+              socialLineUntil=time+5;memorial.visible=state.kinOutcome==="dead";
+            }
           }
         }
         if(state.people.jacinta.alive)jacinta.update(time,dt,pos);
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         cookingFrame(dt);
+        if(time<socialLineUntil&&jacinta.root.visible&&Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<4){
+          speak("Jacinta",state.kinOutcome==="dead"?"¿Dónde lo dejaste, Tomás? Llévame.":"¿En qué casa está? Tengo que ir.");
+        }
         if(state.phase==="day"&&state.pressure.warned&&state.encounters.length<state.day)cue.textContent="Un disparo por la cuesta";
         if(drawn){
           animateGun(dt);

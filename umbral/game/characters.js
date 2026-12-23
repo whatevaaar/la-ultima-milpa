@@ -42,12 +42,16 @@ export function answerKin(state,answer){
   answer==="lie"?"Si lo ves, dile que lo estoy buscando.":"Entonces no tenemos nada que hablar.";
  return true;
 }
-export function advancePeople(state){
+export function shareTestimony(state){
  const j=state.people.jacinta;
- if(!j.alive||state.day!==3||!["lie","silence"].includes(state.kinAnswer)||!["dead","wounded"].includes(state.kinOutcome))return;
- if(state.kinOutcome==="dead"&&!state.people.tomas.alive)return;
+ if(!j.alive||!["lie","silence"].includes(state.kinAnswer)||!["dead","wounded"].includes(state.kinOutcome)||j.memories.some(m=>m.event==="testimony"))return false;
+ if(state.kinOutcome==="dead"&&!state.people.tomas.alive)return false;
  j.belief=state.kinOutcome;j.resentment+=2;j.trust-=2;
  rememberCharacter(state,"jacinta","testimony");
+ return true;
+}
+export function advancePeople(state){
+ if(state.day===3)shareTestimony(state);
 }
 export function kinRevisit(state){
  const j=state.people.jacinta;

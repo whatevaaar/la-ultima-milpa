@@ -424,3 +424,14 @@ test("Un encuentro diurno no consume el descanso ni duplica la redada del mismo 
  assert.ok(act(s,"sleep"));assert.equal(s.phase,"night");assert.equal(s.encounters.length,1);
  assert.ok(act(s,"wake"));assert.equal(s.day,2);assert.equal(s.pressure.warned,false);
 });
+import { shareTestimony } from "./umbral/game/characters.js";
+test("Las rutinas dependen de la jornada y del duelo; el trayecto respeta obstáculos",()=>{
+ const s=season(1),j=s.people.jacinta;
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{grieving:true,talked:false}),[-3.65,-2.5]);
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{time:12,gifted:true}),[-4.6,-3.4]);
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{time:12,light:2}),[-1.6,-5.6]);
+ const pos={x:0,z:0};advanceRoutine(pos,[2,0],1,()=>false);assert.equal(pos.x,0);
+ s.kinOutcome="dead";s.kinAnswer="lie";s.day=2;
+ assert.ok(shareTestimony(s));assert.equal(j.belief,"dead");
+ assert.equal(shareTestimony(s),false);
+});

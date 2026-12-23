@@ -50,11 +50,12 @@ async function smoke() {
     await walkUntil("s", "Preparar tortilla");
     await page.keyboard.press("e");
     for(let i=0;i<3;i++)await page.keyboard.press("e");
-    await page.getByText(/Se está dorando/).waitFor();
+    await page.waitForFunction(()=>{const t=document.querySelector("aside").textContent;return t.includes("Se está dorando")&&t.includes("Voltear");});
     await page.keyboard.press("e");
-    await page.getByText(/Se está dorando/).waitFor();
+    await page.waitForFunction(()=>{const t=document.querySelector("aside").textContent;return t.includes("Se está dorando")&&t.includes("Retirar");});
     await page.keyboard.press("e");
     await page.getByText(/Tortilla cocida/).waitFor();
+    console.log("comal cocido");
     await page.keyboard.down("s");
     await page.waitForTimeout(700);await page.keyboard.up("s");
     await walkUntil("a", "Acostarse");

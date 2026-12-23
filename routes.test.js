@@ -906,3 +906,13 @@ test("Tras trabajar, se oye una advertencia y llegan visitantes todavía con luz
  bargain(g);assert.equal(g.state.phase,"day");assert.equal(g.state.encounters.length,1);
  rest(g);assert.equal(g.state.phase,"night");
 });
+test("Jacinta busca a Tomás al día siguiente y la mentira puede descubrirse antes del tercer día",async()=>{
+ const g=await jacintaAfterBrother();g.press("KeyV");rest(g);
+ const j=g.world.getObjectByName("Jacinta"),t=g.world.getObjectByName("Tomas");
+ assert.ok(j.visible&&t.visible);const initial=j.position.clone();
+ g.tick(40);
+ assert.ok(j.position.distanceTo(initial)>.3);g.tick(120);
+ assert.ok(g.state.people.jacinta.memories.some(m=>m.event==="testimony"));
+ assert.ok(g.world.getObjectByName("Tierra removida y cruz").visible);
+ assert.equal(g.state.people.jacinta.belief,"dead");
+});
