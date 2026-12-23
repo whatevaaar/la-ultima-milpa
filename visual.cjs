@@ -51,9 +51,23 @@ async function run() {
  }
  if(step==='paso'){tick(14)}
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
+ if(step==='siembra-humeda'){
+ press('KeyW',49);press('KeyE');press('KeyE');press('KeyD',19);press('KeyE');
+ app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
+ }
+ if(step==='jarra-vacia'){
+ app.player.yaw=0;app.player.pitch=-.065
+ press('KeyA',19);press('KeyS',38);press('KeyE');
+ app.player.yaw=Math.atan2(app.pos.x+2.46,app.pos.z-2.47);app.player.pitch=-.32
+ }
+ if(step==='noche-sin-agua'){press('KeyN');press('KeyW',23);app.player.pitch=-.12}
+ if(step==='siembra-seca'){
+ press('KeyN');press('KeyW',49);press('KeyD',19);
+ app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
+ }
  tick()
  draw(world,camera)
- return {carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
+ return {carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds}
  }
  `,
     },
@@ -136,6 +150,23 @@ async function run() {
         path: "frames/" + name + ".png",
       });
     }
+    await page.goto("http://localhost/?seed=2", {waitUntil: "commit", timeout: 70000});
+    await page.waitForFunction(() => typeof window.capture === "function", null, {timeout: 70000});
+    await page.getByText("ENTRAR", {exact: true}).click();
+    await page.waitForFunction(() => document.pointerLockElement !== null);
+    for (const name of ["siembra-humeda", "jarra-vacia", "noche-sin-agua", "siembra-seca"]) {
+      const status = await page.evaluate(n => window.capture(n), name);
+      console.log(name, status);
+      assert.equal(status.seeds, 1);
+      assert.equal(status.water, name === "siembra-humeda" ? 1 : 0);
+      assert.equal(status.phase, name === "noche-sin-agua" ? "night" : "day");
+      assert.equal(status.wet, name !== "siembra-seca");
+      assert.equal(status.dry, name === "siembra-seca");
+      if (name === "noche-sin-agua") assert.equal(status.night, "water");
+      assert.deepEqual(failures, []);
+      await page.screenshot({timeout: 90000, path: "frames/" + name + ".png"});
+    }
+
   } finally {
     await browser.close();
   }

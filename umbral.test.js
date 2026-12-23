@@ -222,3 +222,46 @@ test("El tambor se oye de cerca y un muro amortigua el ruido", () => {
   assert.equal(sees(a, { x: 0, y: 1, z: 6 }, true, false, true), false);
   assert.equal(investigate([a], [], [0, 7], "run").length, 1);
 });
+
+import { abandonProperty, jacintaWarned, record } from "./umbral/game/harvest.js";
+test("La misma semilla separa sembrar de compartir: no regala agua ni grano", () => {
+  const garden = season(2), favor = season(2);
+  for (const s of [garden, favor]) {
+    assert.ok(act(s, "pick"));
+    assert.ok(act(s, "pick"));
+    assert.ok(act(s, "eat"));
+  }
+  assert.ok(act(garden, "plant"));
+  assert.ok(act(favor, "give"));
+  assert.ok(act(garden, "sleep"));
+  assert.ok(act(favor, "sleep"));
+  assert.equal(garden.night, "water");
+  assert.equal(garden.water, 0);
+  assert.equal(act(garden, "answer"), false);
+  assert.equal(favor.night, "quiet");
+  assert.equal(favor.water, 1);
+  assert.equal(jacintaWarned(favor), true);
+  assert.equal(jacintaWarned(garden), false);
+  assert.deepEqual(garden.planted, [1]);
+});
+test("Huir no preserva la cosecha expuesta, pero tampoco duplica pérdidas ni toca la reserva", () => {
+  const s = season(5);
+  s.phase = "raid";
+  s.field = 1;
+  s.grain = 2;
+  s.cache = 1;
+  s.seeds = 1;
+  s.planted = [2];
+  abandonProperty(s);
+  abandonProperty(s);
+  assert.equal(s.field, 0);
+  assert.equal(s.grain, 2);
+  assert.equal(s.cache, 1);
+  assert.equal(s.seeds, 1);
+  assert.equal(s.raidLoss, "field");
+  assert.match(record(s), /faltaba otra mazorca/);
+  const bare = {...season(), phase: "raid", field: 0};
+  abandonProperty(bare);
+  assert.equal(bare.raidLoss, "empty");
+  assert.equal(bare.field, 0);
+});

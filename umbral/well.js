@@ -24,7 +24,6 @@ export function buildWell({ world, shape, wall, tube, wood, iron }) {
   part(0xa87a47, 0.09, 1.5, z, 0.023, 0.89, 0.023);
   part(wood, 0.09, 1, z, 0.16, 0.29, 0.16, tube);
   const water = part(0x447070, 0, 0.7, z, 0.46, 0.025, 0.46, tube);
-  const stash = part(0xd09235, -1.76, 0.09, 3.81, 0.22, 0.095, 0.16, tube);
   const cans = [-0.25, 0, 0.25].flatMap((x) => [
     part(iron, 2.55 + x, 1.85, 5.35, 0.07, 0.18, 0.07, tube),
     part(wood, 2.55 + x, 2.1, 5.35, 0.009, 0.44, 0.009, tube),
@@ -33,7 +32,6 @@ export function buildWell({ world, shape, wall, tube, wood, iron }) {
     cans,
     update(s) {
       water.visible = s.well > 0;
-      stash.visible = !!s.cache;
       for (const obj of cans) obj.visible = s.alarm;
     },
   };
