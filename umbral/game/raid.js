@@ -1,3 +1,4 @@
+import { tribute, tributeOptions } from "./harvest.js";
 import { advanceAttackCue, createAttackCue } from "./feel.js";
 export function randomStream(seed) {
   let value = seed >>> 0;
@@ -6,12 +7,14 @@ export function randomStream(seed) {
     return value / 4294967296;
   };
 }
-export function offer(s) {
-  if (s.gifts.includes(3)) return "Llamar a Luz";
-  if (s.grain) return "Entregar maíz";
-  if (s.field) return "Dejar que corten una mazorca";
-  if (s.seeds) return "Entregar la semilla enterrada";
-  return "Mostrar las manos vacías";
+export function offer(s){
+  const choices=tributeOptions(s), cost=tribute(s);
+  const labels=[];
+  if(choices.includes("luz"))labels.push("E · Llamar a Luz");
+  if(choices.includes("grain") && !choices.includes("luz"))labels.push("E · Entregar maíz ("+cost+")");
+  if(choices.includes("field"))labels.push("G · Dejar que corten "+(cost===1?"una mazorca":"dos mazorcas"));
+  labels.push("V · Negarse");
+  return labels.join("    ");
 }
 export function patrol(seed) {
   const random = randomStream(seed);

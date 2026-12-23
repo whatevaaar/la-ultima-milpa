@@ -25,6 +25,8 @@ import {
   settle,
   abandonProperty,
   resolveEncounter,
+  tributeOptions,
+  remaining,
   jacintaWarned,
 } from "./game/harvest.js";
 import * as M from "three/webgpu";
@@ -452,10 +454,10 @@ export function createGame(window, backend, effects) {
     if (state.phase === "night") {
       if (nightOffer(state) && Math.hypot(pos.x - 0.32, pos.z + 1.35) < 2.8) {
         if (state.night === "water" && !state.water)
-          return ["wake", "E · Amanecer"];
+          return ["", "No queda agua"];
         return ["answer", "E · " + nightOffer(state)];
       }
-      return ["wake", "E · Amanecer"];
+      return Math.hypot(pos.x+1.85,pos.z-4.12)<2 ? ["wake","E · Descansar"] : ["",""];
     }
     if (pos.z > 0) {
       if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
@@ -560,7 +562,7 @@ export function createGame(window, backend, effects) {
   }
   function interact(code) {
     const action =
-      code === "KeyN" && (state.phase === "night" || pos.z > 0)
+      code === "KeyN" && pos.z > 0
         ? state.phase === "night"
           ? "wake"
           : "sleep"
@@ -676,8 +678,10 @@ export function createGame(window, backend, effects) {
       if(e.code==="KeyE" && drawn)return;
       return interact(e.code);
     }
-    if (e.code === "KeyE" && canBargain()) {
-      const line = settle(state);
+    if (["KeyE","KeyG","KeyV"].includes(e.code) && canBargain()) {
+      if(e.code==="KeyV"){visit.threatened=true;return;}
+      const choice=e.code==="KeyG"?"field":tributeOptions(state).find(c=>c!=="field");
+      const line = choice ? settle(state,choice) : "";
       if (line) endEncounter("trade", "El camino", line);
       return;
     }
@@ -818,6 +822,7 @@ export function createGame(window, backend, effects) {
     if (!resolveEncounter(state,outcome)) return;
     if(state.phase==="finished"){
       if(state.meals<2) finish("Sin fuerzas","Sobreviviste a los hombres, pero ya no puedes sostener la casa.");
+      else if(!remaining(state))finish("La tierra vacía","Comiste y sobreviviste. No queda nada para mañana.");
       else finish(title,line);
       return;
     }
@@ -840,6 +845,7 @@ export function createGame(window, backend, effects) {
     }
     if (pos.z > 7.4) {
       abandonProperty(state);
+      state.abandoned=true;
       return finish(
         "Por la acequia",
         visit.fired
@@ -1086,8 +1092,7 @@ export function createGame(window, backend, effects) {
       if (state.phase === "raid") {
         if(drawn)animateGun(dt);
         else notice.textContent="";
-        if (canBargain() && (state.grain || state.field || state.seeds || state.gifts.includes(3)))
-          notice.textContent = "E · " + offer(state);
+        if (canBargain()) notice.textContent = offer(state);
       } else {
         jacinta.update(time,dt,pos);
         if(guest) greet(guest,dt,pos,state.phase==="day" && gave());

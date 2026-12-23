@@ -38,7 +38,7 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
     assert.notEqual(advanceAttackCue(c, 0.8, visible, 1), "fire");
   assert.equal(advanceAttackCue(c, 0.3, true, 1), "fire");
 });
-import { season, act, settle, resolveEncounter } from "./umbral/game/harvest.js";
+import { season, act, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
 test("Cinco mazorcas y tres encuentros con una reserva que no se duplica", () => {
   const s = season();
   for (let i = 0; i < 3; i++) assert.ok(act(s, "pick"));
@@ -102,13 +102,13 @@ test("En la oscuridad el ruido despierta la búsqueda pero no autoriza un tiro a
   assert.ok(a.alert);
   assert.equal(advance(a, 0.05, seen), "windup");
 });
-test("Las manos vacías nunca ofrecen maíz y la semilla tiene un coste explícito", () => {
-  const s = { ...season(), phase: "raid", field: 0 };
-  assert.equal(offer(s), "Mostrar las manos vacías");
-  s.seeds = 1;
-  assert.match(offer(s), /semilla/);
-  assert.match(settle(s), /semilla/);
-  assert.equal(s.seeds, 0);
+test("No hay pago gratis con manos vacías o una semilla enterrada",()=>{
+  const s={...season(),phase:"raid",field:0,seeds:1,planted:[1]};
+  assert.match(offer(s),/Negarse/);
+  assert.deepEqual(tributeOptions(s),[]);
+  assert.equal(settle(s),"");
+  assert.equal(s.seeds,1);
+  assert.equal(remaining(s),1);
 });
 import { blocked } from "./umbral/game/raid.js";
 test("El dintel deja pasar, el baúl detiene incluso de pie", () => {
@@ -285,4 +285,14 @@ test("No se puede adelantar el amanecer ni terminar con un encuentro temprano",(
   assert.ok(act(s,"sleep"));
   assert.equal(s.phase,"lost");
   assert.deepEqual(s.encounters,["hide","hide"]);
+});
+
+test("La violencia anterior sube el tributo y las fuentes no se mezclan",()=>{
+ const s={...season(),day:3,phase:"raid",violence:1,grain:1,field:2};
+ assert.deepEqual(tributeOptions(s),["field"]);
+ assert.equal(settle(s,"grain"),"");
+ assert.equal(s.grain,1);
+ assert.ok(settle(s,"field"));
+ assert.equal(s.field,0);
+ assert.equal(s.lostGrain,2);
 });

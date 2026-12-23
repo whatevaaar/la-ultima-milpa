@@ -34,6 +34,9 @@ export function season(seed = 0) {
     encounters: [],
     meals: 0,
     violence: 0,
+    lostGrain: 0,
+    abandoned: false,
+    wounded: false,
   };
 }
 export function reason(s, a) {
@@ -170,29 +173,33 @@ export function record(s) {
   if (s.ignored.includes("water"))
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  if(s.abandoned)lines.push("Dejaste la casa y lo que habías sembrado.");
+  if(s.lostGrain)lines.push("Perdiste "+s.lostGrain+" mazorca(s) en los encuentros.");
   if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");
   else if (s.raidLoss === "grain") lines.push("Se llevaron una mazorca de tus provisiones.");
   else if (s.raidLoss === "empty") lines.push("Revolvieron el patio, pero no encontraron grano en pie.");
   return lines.join(" ");
 }
-export function settle(s) {
-  if (s.phase !== "raid") return "";
-  if (s.gifts.includes(3))
-    return "Luz salió al camino. «Ya pagaron», dijo. Y le creyeron.";
-  if (s.grain) {
-    s.grain--;
-    return "Le diste una mazorca. La guardó bajo la camisa.";
-  }
-  if (s.field) {
-    s.field--;
-    return "Cortó una de las que dejaste en pie.";
-  }
-  if (s.seeds) {
-    s.seeds--;
-    s.planted.pop();
-    return "Desenterró la semilla con la punta de la bota.";
-  }
-  return "";
+export function tribute(s){
+  return s.day===3 && s.violence>0 ? 2 : 1;
+}
+export function tributeOptions(s){
+  const cost=tribute(s), choices=[];
+  if(s.day===3 && s.gifts.includes(3))choices.push("luz");
+  if(s.grain>=cost)choices.push("grain");
+  if(s.field>=cost)choices.push("field");
+  return choices;
+}
+export function settle(s,choice=tributeOptions(s)[0]){
+  if(s.phase!=="raid" || !tributeOptions(s).includes(choice))return "";
+  if(choice==="luz")return "Luz les dijo que ya habías pagado. Te dejaron en paz.";
+  const count=tribute(s);
+  s[choice]-=count;
+  s.lostGrain+=count;
+  return count===1 ? "Se llevó una mazorca." : "Se llevaron dos mazorcas.";
+}
+export function remaining(s){
+  return s.grain+s.field+s.cache+s.seeds;
 }
 
 // A family can retreat safely without keeping everything it leaves outside.
@@ -201,9 +208,11 @@ export function abandonProperty(s) {
   if (s.phase !== "raid" || s.raidLoss !== null) return;
   if (s.field > 0) {
     s.field--;
+    s.lostGrain++;
     s.raidLoss = "field";
   } else if (s.grain) {
     s.grain--;
+    s.lostGrain++;
     s.raidLoss = "grain";
   } else s.raidLoss = "empty";
 }

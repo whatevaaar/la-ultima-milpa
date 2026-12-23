@@ -80,8 +80,8 @@ function bargain(g){
     const a=g.actors.find(a=>!a.dead);
     g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
     g.tick();
-    if(g.querySelector("aside").textContent.includes("Entregar") ||
-       g.querySelector("aside").textContent.includes("Dejar que corten"))g.press("KeyE");
+    if(g.querySelector("aside").textContent.includes("Entregar") || g.querySelector("aside").textContent.includes("Llamar a Luz"))g.press("KeyE");
+    else if(g.querySelector("aside").textContent.includes("Dejar que corten"))g.press("KeyG");
   }
 }
 function nightlyFixture(g){
@@ -224,7 +224,7 @@ test("Guardia con Tomás instala las latas a cambio de dos horas del segundo dí
   assert.match(g.querySelector("aside").textContent, /guardia/);
   g.press("KeyE");
   assert.ok(g.state.alarm);
-  g.press("KeyE");
+  g.press("KeyN");
   assert.equal(g.state.day, 2);
   assert.equal(g.state.light, 4);
 });
@@ -275,7 +275,7 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   nightlyFixture(g);
   g.press("KeyW", 23);
   g.press("KeyE");
-  g.press("KeyE");
+  g.press("KeyN");
   assert.equal(g.state.alarm, true);
   nightlyFixture(g);
   g.press("KeyE");
@@ -548,4 +548,17 @@ test("Apuntar de cerca dispara hostilidad sin gastar un cartucho",async()=>{
  g.win.onmouseup({button:2});
  g.press("KeyE");
  assert.equal(g.state.grain,1);
+});
+
+test("Elegir entregar la cosecha en pie conserva el alimento que llevas",async()=>{
+  const g=await raid(1);
+  g.press("KeyW",34);
+  for(let n=0;n<250;n++){
+    const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
+    if(g.querySelector("aside").textContent.includes("Dejar que corten"))break;
+  }
+  g.press("KeyG");
+  assert.equal(g.state.grain,1);
+  assert.equal(g.state.field,0);
+  assert.equal(g.title(),"El camino");
 });

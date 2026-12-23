@@ -50,7 +50,7 @@ async function run() {
  press('KeyS',51);press('KeyE');nightFixture();press('KeyW',27);app.player.pitch=-.18;tick(14)
  }
  if(step==='luz'){
- press('KeyE');press('KeyE');nightFixture();press('KeyE')
+ press('KeyE');press('KeyN');nightFixture();press('KeyE')
  press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
@@ -59,6 +59,11 @@ async function run() {
  press('KeyS',43);press('KeyN');tick(150)
  }
  if(step==='paso'){tick(14)}
+ if(step==='trato'){
+ press('KeyW',34)
+ for(let i=0;i<180;i++){const a=app.actors[0];app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);tick();if(document.querySelector('aside').textContent.includes('Negarse'))break}
+ }
+
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
  if(step==='siembra-humeda'){
  app.player.yaw=0;app.player.pitch=-.065;tick();
@@ -131,6 +136,7 @@ async function run() {
       "luz",
       "noche",
       "paso",
+      "trato",
       "tambor",
     ]) {
       const status = await page.evaluate((n) => window.capture(n), name);
@@ -139,7 +145,7 @@ async function run() {
         status.phase,
         name === "guardia"
           ? "night"
-          : ["noche", "paso", "tambor"].includes(name)
+          : ["noche", "paso", "trato", "tambor"].includes(name)
             ? "raid"
             : "day",
       );
@@ -156,10 +162,12 @@ async function run() {
       assert.equal(status.field, ["casa", "jacinta"].includes(name) ? 5 : 3);
       assert.deepEqual(failures, []);
       if (name === "tambor") assert.ok(status.round);
-      await page.screenshot({
+      if(name==="trato") assert.match(await page.locator("aside").innerText(),/Negarse/);
+      if(!process.env.FRAME || process.env.FRAME===name) await page.screenshot({
         timeout: 90000,
         path: "frames/" + name + ".png",
       });
+      if(process.env.FRAME===name)return;
     }
     await page.goto("http://localhost/?seed=2", {waitUntil: "commit", timeout: 70000});
     await page.waitForFunction(() => typeof window.capture === "function", null, {timeout: 70000});
