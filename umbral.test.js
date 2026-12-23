@@ -342,3 +342,14 @@ test("La verdad no se confunde con una mentira; testimonios del tercer día camb
  assert.ok(harmCharacter(a,"jacinta"));assert.ok(!harmCharacter(a,"jacinta"));
  assert.ok(!kinRevisit(a));assert.equal(a.people.tomas.fear,1);
 });
+
+import { breakDoor, registerMark } from "./umbral/game/property-state.js";
+test("El deterioro de la puerta queda tras anochecer y repararla recupera sólo una tabla",()=>{
+ const s=season();assert.ok(act(s,"bar"));assert.equal(s.boards,0);
+ assert.ok(breakDoor(s));assert.ok(!breakDoor(s));
+ assert.ok(s.propertyState.doorDamaged);assert.ok(act(s,"repair"));
+ assert.equal(s.boards,1);assert.ok(!act(s,"repair"));
+ assert.equal(s.propertyState.repairs,1);
+ for(let i=0;i<40;i++)registerMark(s);
+ assert.equal(s.propertyState.marks,32);
+});

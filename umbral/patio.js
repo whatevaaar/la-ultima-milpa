@@ -1,3 +1,4 @@
+import { breakDoor, registerMark } from "./game/property-state.js";
 import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter } from "./game/characters.js";
 import { daylightLabel } from "./game/clock.js";
 import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
@@ -302,6 +303,9 @@ export function createGame(window, backend, effects) {
   for(let j=0;j<5;j++)shape(barricade,j%2?0x996244:0x70462c,0,.22+j*.39,.08,2.09,.36,.07);
   for(const sign of [-1,1])shape(barricade,wood,0,1.03,.14,.13,2.6,.06).rotation.z=.69*sign;
   barricade.visible=false;
+  const debris=group(world,0,0,.47);debris.name="Astillas de la puerta";
+  for(let i=0;i<5;i++){const piece=shape(debris,i%2?0x825539:0x70462c,(i-2)*.31,.045+i*.013,.04*i, .14,.085,.44+i*.09);piece.rotation.y=.63+i*.41;}
+  debris.visible=false;
 
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
@@ -343,6 +347,7 @@ export function createGame(window, backend, effects) {
   const shieldBox=new M.Box3().setFromObject(shield).expandByScalar(.23);
   function updateBarricade(){
     barricade.visible=state.barricade;
+    debris.visible=state.propertyState.doorDamaged;
     const i=solid.indexOf(shield);
     if(state.barricade && i<0){solid.push(shield);boxes.push(shieldBox);}
     if(!state.barricade && i>=0){solid.splice(i,1);boxes.splice(boxes.indexOf(shieldBox),1);}
@@ -479,7 +484,7 @@ export function createGame(window, backend, effects) {
     if(kinRevisit(state) && lookingAt(-2.8,1.9))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
     if (pos.z > 0) {
       if((Math.hypot(pos.x,pos.z-.6)<1.3 || state.barricade && pos.z<2.9) && lookingAt(0,0))
-        return state.barricade?["unbar","E · Quitar las tablas"]:["bar","E · Atrancar la puerta"];
+        return state.barricade?["unbar","E · Quitar las tablas"]:state.propertyState.doorDamaged?["repair","E · Recuperar tablas y reparar"]:["bar","E · Atrancar la puerta"];
       if(!state.photoTaken && lookingAt(-2.5,5.15))return ["photo","E · Guardar la fotografía"];
       if(state.ammoGift && Math.hypot(pos.x-1.45,pos.z-1.76)<1.6)return ["claim","E · Recoger los dos cartuchos"];
       if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
@@ -780,7 +785,7 @@ export function createGame(window, backend, effects) {
     const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
     mark.position.copy(hit.point).addScaledVector(normal,.012);
     mark.quaternion.setFromUnitVectors(new M.Vector3(0,0,1),normal);
-    world.add(mark);marks.push(mark);
+    world.add(mark);marks.push(mark);registerMark(state);
     if(marks.length>32){const old=marks.shift();world.remove(old);old.geometry.dispose();}
     fx.layer(2200,0,.22,.1);
   }
@@ -892,7 +897,7 @@ export function createGame(window, backend, effects) {
         continue;
       }
       if(state.barricade && Math.abs(a.x)<1.4 && a.z<-.3 && a.z> -1.5){
-        state.barricade=false;state.barricadeBroken=true;updateBarricade();
+        breakDoor(state);updateBarricade();
         a.delay=2.5;doorUntil=time+2.5;
         fx.layer(450,0,.75,.45);
       }

@@ -1,3 +1,4 @@
+import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
 import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
@@ -10,10 +11,12 @@ export const hours = {
   hide: 2,
   alarm: 2,
   bar: 2,
+  repair:2,
 };
 export function season(seed = 0) {
   return {
     day: 1,
+    propertyState:createPropertyState(),
     people:createCharacters(),events:[],kinOutcome:"unknown",kinAnswer:"",
     phase: "day",
     field: 5,
@@ -63,6 +66,7 @@ export function reason(s, a) {
   if (a === "give" && s.gifts.includes(s.day))
     return neighbors[s.day - 1] + " ya recibió su parte";
   if (a === "hide" && s.cache) return "Hay una mazorca oculta bajo la cama";
+  if(a==="repair"&&!s.propertyState.doorDamaged)return "La puerta está entera";
   if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
   if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
@@ -144,6 +148,7 @@ export function act(s, a) {
   }
   if (a === "alarm") s.alarm = true;
   if(a==="bar"){s.barricade=true;s.boards--;}
+  if(a==="repair")repairDoor(s);
   if (a === "hide") {
     s.grain--;
     s.cache++;
@@ -209,7 +214,8 @@ export function record(s) {
   if(s.people.jacinta.memories.some(m=>m.event==="testimony"))lines.push("Jacinta descubrió tu silencio o tu mentira.");
   if(!s.people.jacinta.alive)lines.push("Jacinta no volvió a su casa.");
   if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
-  if(s.barricadeBroken)lines.push("La puerta quedó sin tablas.");
+  if(s.propertyState.doorDamaged)lines.push("La puerta quedó sin tablas.");
+  if(s.propertyState.repairs)lines.push("Volviste a componer la puerta.");
   if(s.abandoned)lines.push("Dejaste la casa y lo que habías sembrado.");
   if(s.lostGrain)lines.push("Perdiste "+s.lostGrain+" mazorca(s) en los encuentros.");
   if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");

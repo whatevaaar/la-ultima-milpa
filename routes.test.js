@@ -804,3 +804,18 @@ test("Mentirle a Jacinta no borra el hecho y su regreso permite pedir perdón si
  assert.match(g.querySelector("footer").textContent,/Déjame sola/);
  assert.equal(g.state.people.jacinta.resentment,resentment);
 });
+
+test("Las astillas persisten al día siguiente y reparar cambia el mundo y el saldo",async()=>{
+ const g=await session(1);g.pos.set(0,1.58,.8);g.press("KeyE");
+ assert.ok(g.state.barricade);
+ g.press("KeyN");for(let n=0;n<330&&g.state.barricade;n++)g.tick();
+ assert.ok(g.state.propertyState.doorDamaged);
+ assert.ok(g.world.getObjectByName("Astillas de la puerta").visible);
+ // Resolve without duplicating a board, then look at the damaged doorway.
+ if(g.state.phase==="raid")bargain(g);
+ assert.equal(g.state.phase,"night");g.press("KeyN");
+ g.pos.set(0,1.58,.8);g.player.yaw=0;g.tick();
+ assert.match(g.querySelector("aside").textContent,/reparar/);
+ g.press("KeyE");assert.equal(g.state.boards,1);
+ assert.ok(!g.world.getObjectByName("Astillas de la puerta").visible);
+});
