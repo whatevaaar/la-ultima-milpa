@@ -293,7 +293,14 @@ export function createGame(window, backend, effects) {
     ),
   );
   rounds.forEach((o) => (o.rotation.x = Math.PI / 2));
-  furnish({ world, shape, wall, tube, wood, iron });
+  const photo=furnish({ world, shape, wall, tube, wood, iron, group });
+  const barricade=group(world,0,0,.03);
+  barricade.name="Tablas de la puerta";
+  const shield=shape(barricade,0x825539,0,1.03,0,2.05,1.94,.13);
+  for(let j=0;j<5;j++)shape(barricade,j%2?0x996244:0x70462c,0,.22+j*.39,.08,2.09,.36,.07);
+  for(const sign of [-1,1])shape(barricade,wood,0,1.03,.14,.13,2.6,.06).rotation.z=.69*sign;
+  barricade.visible=false;
+
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
   const showWell = buildWell({ world, shape, wall, tube, wood, iron });
@@ -330,6 +337,13 @@ export function createGame(window, backend, effects) {
   const boxes = solid.map((o) =>
     new M.Box3().setFromObject(o).expandByScalar(0.23),
   );
+  const shieldBox=new M.Box3().setFromObject(shield).expandByScalar(.23);
+  function updateBarricade(){
+    barricade.visible=state.barricade;
+    const i=solid.indexOf(shield);
+    if(state.barricade && i<0){solid.push(shield);boxes.push(shieldBox);}
+    if(!state.barricade && i>=0){solid.splice(i,1);boxes.splice(boxes.indexOf(shieldBox),1);}
+  }
   let active = false,
     ended = false,
     time = 0,
@@ -342,7 +356,7 @@ export function createGame(window, backend, effects) {
     drawn = false,
     aimThreat = 0;
   const state = season(seed);
-  let alarmUntil = -1;
+  let alarmUntil = -1, doorUntil=-1;
   for (const a of actors) {
     a.glow = new M.PointLight(0xffa65b, 0, 5);
     world.add(a.glow);
@@ -415,6 +429,8 @@ export function createGame(window, backend, effects) {
     }
     showWell.update(state);
     property.update(state);
+    photo.visible=!state.photoTaken;
+    updateBarricade();
     for (const a of actors) {
       a.body.visible = a.weapon.visible = raid && !a.absent;
       if (raid) {
@@ -454,6 +470,9 @@ export function createGame(window, backend, effects) {
       return Math.hypot(pos.x+1.85,pos.z-4.12)<2 ? ["wake","E · Descansar"] : ["",""];
     }
     if (pos.z > 0) {
+      if((Math.hypot(pos.x,pos.z-.6)<1.3 || state.barricade && pos.z<2.9) && lookingAt(0,0))
+        return state.barricade?["unbar","E · Quitar las tablas"]:["bar","E · Atrancar la puerta"];
+      if(!state.photoTaken && lookingAt(-2.5,5.15))return ["photo","E · Guardar la fotografía"];
       if(state.ammoGift && Math.hypot(pos.x-1.45,pos.z-1.76)<1.6)return ["claim","E · Recoger los dos cartuchos"];
       if (Math.hypot(pos.x - 2.55, pos.z - 5.35) < 1.68)
         return ["alarm", "E · Colgar latas en la salida trasera"];
@@ -536,7 +555,7 @@ export function createGame(window, backend, effects) {
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
     if (action === "sleep" || action === "wake") {
-      callUntil = -1;
+      callUntil = -1;alarmUntil=doorUntil=-1;
       pos.set(0, 1.58, 4.1);
       player.pitch = -0.065;
       player.yaw = 0;
@@ -834,6 +853,11 @@ export function createGame(window, backend, effects) {
         pose(a, dt, 0);
         continue;
       }
+      if(state.barricade && Math.abs(a.x)<1.4 && a.z<-.3 && a.z> -1.5){
+        state.barricade=false;state.barricadeBroken=true;updateBarricade();
+        a.delay=2.5;doorUntil=time+2.5;
+        fx.layer(450,0,.75,.45);
+      }
       const before = [a.x, a.z];
       const origin = new M.Vector3(a.x, 1.55, a.z);
       const dir = pos.clone().sub(origin),
@@ -930,7 +954,7 @@ export function createGame(window, backend, effects) {
           : "El último paso se perdió en la acequia. No te encontraron.",
       );
     }
-    cue.textContent=alarmUntil>time?"Latas en la puerta trasera":"";
+    cue.textContent=doorUntil>time?"Las tablas cedieron":alarmUntil>time?"Latas en la puerta trasera":"";
     if(aiming)speak(behind?"Detrás de la casa":"Hombre del patio",behind?"¡Al suelo!":"¡Quieto!");
     else if(time<callUntil){
       const [speaker,line]=call.split(" — ");
@@ -1108,5 +1132,7 @@ export function createGame(window, backend, effects) {
     loading,
     cartridge,
     marks,
+    barricade,
+    photo,
   };
 }

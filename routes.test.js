@@ -617,3 +617,28 @@ test("Diálogo, indicios y acciones no comparten la misma jerarquía",async()=>{
   assert.doesNotMatch(dialogue.textContent,/E ·|V ·|h de luz/);
   assert.match(g.querySelector("aside").textContent,/V · No tengo/);
 });
+
+test("Atrancar la puerta cuesta luz, bloquea el paso y las tablas se rompen",async()=>{
+  const g=await session(1);
+  g.pos.set(0,1.58,1.2);
+  g.press("KeyE");
+  assert.equal(g.state.light,4);
+  assert.ok(g.barricade.visible);
+  g.press("KeyW",20);
+  assert.ok(g.pos.z>.2);
+  g.press("KeyN");
+  for(let n=0;n<330 && g.state.barricade;n++)g.tick();
+  assert.ok(g.state.barricadeBroken);
+  assert.ok(!g.barricade.visible);
+  assert.equal(g.state.boards,0);
+});
+test("La fotografía se guarda una sola vez sin alterar el inventario de comida",async()=>{
+  const g=await session(1);
+  g.player.yaw=Math.atan2(g.pos.x+2.5,g.pos.z-5.15);g.tick();
+  assert.match(g.querySelector("aside").textContent,/fotografía/);
+  g.press("KeyE");g.press("KeyE");
+  assert.ok(g.state.photoTaken);
+  assert.ok(!g.photo.visible);
+  assert.equal(g.state.grain,0);
+  assert.equal(g.state.light,6);
+});

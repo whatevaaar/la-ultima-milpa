@@ -7,6 +7,7 @@ export const hours = {
   draw: 2,
   hide: 2,
   alarm: 2,
+  bar: 2,
 };
 export function season(seed = 0) {
   return {
@@ -41,6 +42,10 @@ export function season(seed = 0) {
     lies: [],
     killedKin: false,
     ammoGift: false,
+    barricade: false,
+    boards: 1,
+    barricadeBroken: false,
+    photoTaken: false,
   };
 }
 export function reason(s, a) {
@@ -52,6 +57,7 @@ export function reason(s, a) {
   if (a === "give" && s.gifts.includes(s.day))
     return neighbors[s.day - 1] + " ya recibió su parte";
   if (a === "hide" && s.cache) return "Hay una mazorca oculta bajo la cama";
+  if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
   if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
   if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
@@ -101,6 +107,8 @@ export function act(s, a) {
     if(s.grain)s.lies.push(s.day);
     return true;
   }
+  if(a==="photo" && !s.photoTaken){s.photoTaken=true;return true;}
+  if(a==="unbar" && s.barricade){s.barricade=false;s.boards++;return true;}
   if(a==="claim" && s.ammoGift){s.ammoGift=false;return true;}
   if (a === "recover" && s.cache) {
     s.grain++;
@@ -125,6 +133,7 @@ export function act(s, a) {
     s.water += n;
   }
   if (a === "alarm") s.alarm = true;
+  if(a==="bar"){s.barricade=true;s.boards--;}
   if (a === "hide") {
     s.grain--;
     s.cache++;
@@ -184,6 +193,8 @@ export function record(s) {
   if (s.ignored.includes("water"))
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
+  if(s.barricadeBroken)lines.push("La puerta quedó sin tablas.");
   if(s.abandoned)lines.push("Dejaste la casa y lo que habías sembrado.");
   if(s.lostGrain)lines.push("Perdiste "+s.lostGrain+" mazorca(s) en los encuentros.");
   if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");
