@@ -138,6 +138,9 @@ for (const seed of [1, 5])
     g.shoot();
     g.tick(35);
     assert.equal(a.dead, true);
+    assert.equal(a.collapse, 1);
+    assert.equal(Math.abs(a.fallSide), 1);
+    assert.notEqual(a.limbs[0].knee.rotation.x,a.limbs[1].knee.rotation.x);
     assert.equal(g.gun.loaded, 1);
     assert.equal(g.visit.fired, true);
     if (b) {

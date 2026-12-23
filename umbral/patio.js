@@ -721,6 +721,8 @@ export function createGame(window, backend, effects) {
         a.body.getObjectById(hit.object.id),
     );
     if (target) {
+      const localHit = target.body.worldToLocal(hit.point.clone());
+      target.fallSide = localHit.x < 0 ? 1 : -1;
       target.dead = true;
       if (live.length === 1) finalDelay = 0.65;
       else

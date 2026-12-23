@@ -112,16 +112,26 @@ export function pose(a,dt,distance){
   if(a.dead){
     a.collapse=Math.min(1,a.collapse+dt*1.85);
     const p=a.collapse;
+    const buckle=Math.sin(Math.PI*p);
+    const side=a.fallSide ?? 1;
+    const settle=M.MathUtils.smoothstep(p,.12,1);
     body.rotation.order="YXZ";
-    body.rotation.x=-1.54*p*p;
-    body.position.y=.19*p-.105*Math.sin(Math.PI*p);
-    torso.rotation.x=.22*Math.sin(Math.PI*p);
+    body.rotation.x=-1.55*settle;
+    body.rotation.z=side*.195*settle;
+    body.position.y=.172*settle-.104*buckle;
+    torso.rotation.x=.36*buckle;
+    torso.rotation.y=side*(.29*buckle+.08*settle);
+    head.rotation.y=-side*.64*settle;
+    head.rotation.x=.23*buckle;
     for(const {arm,elbow,knee,s,hip} of limbs){
-      hip.rotation.x=-.13;
-      knee.rotation.x=.24;
-      arm.rotation.z=s*p*.91;
-      arm.rotation.x*=Math.exp(-dt*9);
-      elbow.rotation.x*=Math.exp(-dt*7);
+      const bent=s===side;
+      const fold=(bent?1.05:.58)*buckle+(bent?.42:.09)*settle;
+      hip.rotation.x=-fold*.5;
+      knee.rotation.x=fold;
+      hip.rotation.z=s*(bent?.18:.04)*settle;
+      arm.rotation.z=s*(bent?.16:.69)*settle;
+      arm.rotation.x=damp(arm.rotation.x,bent?-.31*buckle:.12*buckle,12,dt);
+      elbow.rotation.x=damp(elbow.rotation.x,bent?-.82*buckle-.33*settle:-.12*settle,12,dt);
     }
     return;
   }
