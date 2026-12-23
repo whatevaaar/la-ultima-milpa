@@ -552,6 +552,7 @@ test("El revólver se puede sacar desde el primer minuto; disparar precipita un 
  g.press("KeyQ");assert.ok(g.hand.visible);
  g.player.yaw=Math.PI/2;g.shoot();
  assert.equal(g.state.phase,"raid");
+ assert.equal(g.state.raidDaylight,true);assert.equal(g.state.hunger,0);
  assert.equal(g.gun.loaded,1);
  assert.equal(g.visit.fired,true);
  assert.equal(g.marks.length,1);
@@ -932,4 +933,12 @@ test("Una pausa mantiene la masa sin cocinar y desenfundar la abandona una sola 
  g.querySelector("button").onclick();g.press("KeyQ");assert.ok(g.hand.visible);
  assert.equal(g.state.tortillas.at(-1).result,"abandoned");assert.equal(g.state.cooking,null);
  assert.equal(g.state.grain,0);assert.equal(g.state.meals,0);
+});
+
+test("La confirmación de la tortilla no reaparece al amanecer",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");completeTortilla(g);
+ assert.match(g.querySelector("#cue").textContent,/Tortilla cocida/);
+ rest(g);bargain(g);rest(g);
+ assert.equal(g.state.day,2);
+ assert.doesNotMatch(g.querySelector("#cue").textContent,/Tortilla cocida/);
 });

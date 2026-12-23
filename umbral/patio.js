@@ -466,7 +466,7 @@ export function createGame(window, backend, effects) {
     const key=state.day+":"+state.phase;
     const sameScene=key===sceneKey;
     sceneKey=key;
-    if(!sameScene)socialLineUntil=-1;
+    if(!sameScene){socialLineUntil=-1;mealUntil=-1;}
     const oldJacinta=jacinta.root.visible?jacinta.root.position.clone():null;
     memorial.visible=state.kinOutcome==="dead"&&(state.people.jacinta.belief==="dead"||state.day>=3);
     const caller =
@@ -790,9 +790,8 @@ export function createGame(window, backend, effects) {
     if(state.phase==="night"){state.shots++;blast(0);return;}
     if(state.phase==="day"){
       if(state.encounters.length>=state.day){state.shots++;blast(0);aim();const hit=ray.intersectObjects(solid)[0];if(hit)markImpact(hit);return;}
-      act(state,"sleep");
-      if(state.phase==="lost")return finish("El hambre","No te quedan fuerzas.");
-      syncScene();
+      if(!beginDayEncounter(state))return;
+      time=0;syncScene();
     }
     if(state.phase!=="raid")return;
     state.shots++;
