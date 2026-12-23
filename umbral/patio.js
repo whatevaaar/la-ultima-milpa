@@ -1,6 +1,7 @@
 import { makeJacinta } from "./jacinta.js";
 import { valley, firmament } from "./valley.js";
-import { rig, pose, wardrobe } from "./figure.js";
+import { makeHands, carryMaize } from "./hands.js";
+import { figure, pose, greet } from "./figure.js";
 import {
   investigate,
   conversation,
@@ -267,27 +268,12 @@ export function createGame(window, backend, effects) {
   const hoe = group(world, 3, 0.02, -3);
   shape(hoe, wood, 0, 0.82, 0, 0.06, 1.64, 0.06).rotation.z = 0.18;
   shape(hoe, iron, 0.15, 0.12, 0, 0.35, 0.18, 0.12);
-  const visitor = group(world, 0.25, 0, -8);
-  for (const side of [-1, 1]) {
-    shape(visitor, iron, side * 0.13, 0.42, 0, 0.2, 0.84, 0.24);
-    shape(visitor, wood, side * 0.32, 1.14, 0, 0.14, 0.7, 0.21);
-  }
-  shape(visitor, 0x302639, 0, 1.12, 0, 0.53, 0.85, 0.35);
-  shape(visitor, 0xcb774c, 0, 1.68, 0, 0.32, 0.38, 0.31);
-  shape(visitor, 0xb22b13, 0, 1.47, 0, 0.42, 0.1, 0.42);
-  shape(visitor, iron, 0, 1.83, 0, 0.48, 0.052, 0.48, tube);
-  shape(visitor, iron, 0, 1.93, 0, 0.23, 0.21, 0.23, tube);
-  const pistol = shape(visitor, iron, 0.31, 1.37, 0.28, 0.1, 0.12, 0.5);
   const gun = createGun(),
     hand = group(camera, 0.16, -0.14, -0.34),
     drum = group(hand, 0, 0, 0);
   gun.chambers.fill(false, 2);
   gun.loaded = 2;
   shape(hand, wood, 0, -0.083, 0.045, 0.055, 0.16, 0.068).rotation.x = -0.28;
-  shape(hand, 0xbc7047, 0.025, -0.15, 0.14, 0.084, 0.095, 0.25).rotation.x =
-    0.47;
-  for (let i = 0; i < 4; i++)
-    shape(hand, 0xd78a55, 0, -0.055 - i * 0.021, 0.02, 0.076, 0.02, 0.054);
   shape(hand, iron, 0, 0.038, -0.125, 0.024, 0.19, 0.024, tube).rotation.x =
     Math.PI / 2;
   shape(hand, iron, 0, 0.063, -0.198, 0.008, 0.016, 0.014);
@@ -307,22 +293,17 @@ export function createGame(window, backend, effects) {
     ),
   );
   rounds.forEach((o) => (o.rotation.x = Math.PI / 2));
-  furnish({ world, shape, wall, tube, wood, iron, visitor });
+  furnish({ world, shape, wall, tube, wood, iron });
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
   const showWell = buildWell({ world, shape, wall, tube, wood, iron });
   const jacinta = makeJacinta(world);
+  const carry = carryMaize(camera);
   const actors = patrol(seed);
-  for (const [i, a] of actors.entries()) {
-    a.body = i ? visitor.clone() : visitor;
-    if (i) {
-      world.add(a.body);
-      a.body.children[4].material = new M.MeshStandardMaterial({
-        color: 0x655440,
-      });
-    }
-    a.weapon = a.body.children[visitor.children.indexOf(pistol)];
-  }
+  const neighbors3D = [null, null, figure(world,"Tomas"), figure(world,"Luz")];
+  let guest;
+  for (const [i, a] of actors.entries())
+    Object.assign(a, figure(world,i ? "Acequia" : "Camino"));
   const keys = new Set(),
     player = { yaw: 0, pitch: -0.065 },
     pos = camera.position,
@@ -339,7 +320,7 @@ export function createGame(window, backend, effects) {
     o.receiveShadow = true;
     o.castShadow = o.position.y > 0 || o.isInstancedMesh;
   });
-  hand.traverse((o) => {
+  camera.traverse((o) => {
     o.castShadow = false;
     o.receiveShadow = false;
   });
@@ -369,14 +350,6 @@ export function createGame(window, backend, effects) {
     "Si vienen, yo respondo por ti.",
   ];
   for (const a of actors) {
-    a.dress = wardrobe(M, a.body, shape, tube);
-    a.body.traverse((o) => {
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      }
-    });
-    rig(M, a);
     a.glow = new M.PointLight(0xffa65b, 0, 5);
     world.add(a.glow);
   }
@@ -411,7 +384,8 @@ export function createGame(window, backend, effects) {
     light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
     moon.visible = !day;
     lamp.visible = flame.visible = !day;
-    hand.visible = pistol.visible = raid;
+    hand.visible = raid;
+    if(!day) carry(state,1,0,0,0);
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
     jacinta.show(
@@ -420,19 +394,26 @@ export function createGame(window, backend, effects) {
       Boolean(state.reply),
       time,
     );
-    visitor.visible = !jacinta.root.visible && (day || raid || caller);
-    showWell.update(state);
-    visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
-    for (const a of actors) {
-      if (a.body !== visitor) a.body.visible = raid;
-      if (raid) {
-        a.body.position.set(a.x, 0, a.z);
-        a.weapon.visible = true;
+    guest = day ? neighbors3D[state.day] :
+      caller && state.night === "watch" ? neighbors3D[2] : null;
+    for(const person of neighbors3D.slice(2)){
+      person.body.visible=person===guest;
+      if(!person.body.visible) continue;
+      person.body.position.set(day?-2.8:.32,0,day?-2.5:-1.35);
+      if(!person.initialized || person.day!==day){
+        person.body.rotation.y=day?1.1:0;
+        person.initialized=true;
+        person.day=day;
       }
     }
-    if (caller) visitor.position.set(0.32, 0, -1.35);
-    for (const a of actors)
-      a.dress(day ? state.day : caller ? (state.night === "water" ? 1 : 2) : 0);
+    showWell.update(state);
+    for (const a of actors) {
+      a.body.visible = a.weapon.visible = raid;
+      if (raid) {
+        a.body.position.set(a.x, 0, a.z);
+        a.body.rotation.y=a.yaw;
+      }
+    }
     ears.forEach((ear, i) => (ear.visible = i < state.field));
     plots.forEach((plot, i) => (plot.visible = i < state.seeds));
     meal.visible = state.ate;
@@ -520,12 +501,9 @@ export function createGame(window, backend, effects) {
       ];
     return ["", "Pozo al fondo · Vecino a la izquierda · Siembra a la derecha"];
   }
-  function dayFrame() {
+  function dayFrame(dt) {
     const [action, label] = station();
-    visitor.rotation.y = Math.atan2(
-      pos.x - visitor.position.x,
-      pos.z - visitor.position.z,
-    );
+    carry(state,dt,effort,time,Number(action==="give"));
     notice.textContent =
       reason(state, action) ||
       label + (hours[action] ? " · " + hours[action] + " h" : "");
@@ -740,7 +718,7 @@ export function createGame(window, backend, effects) {
     const target = live.find(
       (a) =>
         hit &&
-        (hit.object.parent === a.body || hit.object.parent.parent === a.body),
+        a.body.getObjectById(hit.object.id),
     );
     if (target) {
       target.dead = true;
@@ -781,6 +759,7 @@ export function createGame(window, backend, effects) {
         Math.abs(pos.x) > 6 ||
         pos.z < -8 ||
         pos.z > (state.phase === "raid" ? 8 : 5) ||
+        (guest && Math.hypot(pos.x-guest.body.position.x,pos.z-guest.body.position.z)<.61) ||
         (jacinta.root.visible && Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<.61) ||
         boxes.some((box) => blocked(box, pos))
       )
@@ -888,7 +867,8 @@ export function createGame(window, backend, effects) {
         fx.layer(clear ? 820 : 295, pan, 0.65 / (distance + 1), 0.24);
       if (action === "windup") fx.layer(3100, pan, 0.12, 0.23);
       if (action === "fire") {
-        a.glow.position.set(a.x, 1.42, a.z);
+        a.glow.position.set(0,-.205,.048);
+        a.weapon.localToWorld(a.glow.position);
         blast(pan, a.glow);
         hp--;
         document.body.animate(
@@ -960,45 +940,32 @@ export function createGame(window, backend, effects) {
     0.011,
     tube,
   ).rotation.x = Math.PI / 2;
-  shape(
-    loading,
-    0xac603c,
-    -0.064,
-    -0.035,
-    0.049,
-    0.07,
-    0.062,
-    0.12,
-  ).rotation.y = -0.55;
-  for (let i = 0; i < 3; i++)
-    shape(
-      loading,
-      0xc58153,
-      -0.022,
-      -0.014 - i * 0.017,
-      0.024,
-      0.047,
-      0.014,
-      0.026,
-    ).rotation.z = -0.3;
+  const moveHands = makeHands(hand,loading);
   const gesture = {};
-  function animateGun() {
+  let raised = 0;
+  function animateGun(dt) {
+    raised = M.MathUtils.damp(raised,focus?1:0,25,dt);
+    const idle = (1-raised)*(1-gun.cylOpen);
     reloadPose(gun, gesture);
+    moveHands(kick,gesture);
     loading.visible = gesture.open > 0.2;
     cartridge.visible = gesture.roundVisible;
+    const seat = gun.rlPhase === "seat"
+      ? M.MathUtils.smoothstep(gun.rlPhaseT,0,T.RL_SEAT_TIME) : 0;
+    const angle = gun.rlIndex * Math.PI / 3 - gun.cylAngle;
     loading.position.set(
-      -0.095 - gesture.handX - 0.2 * (1 - gesture.open),
-      -0.024 - gesture.handY + gesture.stumble,
-      0.135 - gesture.handZ * 0.49,
+      -.094 + .03*Math.sin(angle)*seat - gesture.handX - .2*(1-gesture.open),
+      -.015*(1-seat) + .03*Math.cos(angle)*seat - gesture.handY + gesture.stumble,
+      .118 - seat*.071,
     );
 
     const open = gun.cylOpen;
     hand.position.set(
-      (focus ? 0 : 0.146) - 0.118 * open,
-      (focus ? -0.081 : -0.137) + 0.063 * open,
-      -0.34 + kick * 0.2,
+      .154*(1-raised) - .126*open + idle*effort*.009*Math.sin(phase*3),
+      -.113+.032*raised+.061*open + idle*.004*Math.sin(phase),
+      -.406 + kick*.21,
     );
-    hand.rotation.set(kick, (focus ? 0 : 0.24) - 0.56 * open, open * 0.16);
+    hand.rotation.set(kick, .24*(1-raised)-.56*open, open * 0.16);
     drum.position.x = -open * 0.094;
     drum.rotation.z = gun.cylAngle;
     rounds.forEach(
@@ -1049,12 +1016,13 @@ export function createGame(window, backend, effects) {
     aim();
     if (!ended && active) {
       if (state.phase === "raid") {
-        animateGun();
+        animateGun(dt);
         if (visit.called && !visit.fired && isWeaponReady(gun))
           notice.textContent = "E · " + offer(state);
       } else {
         jacinta.update(time,dt,pos);
-        dayFrame();
+        if(guest) greet(guest,dt,pos,state.phase==="day" && gave());
+        dayFrame(dt);
       }
     }
     status.hidden = !active || state.phase === "raid" ||

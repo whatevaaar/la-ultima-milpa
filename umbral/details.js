@@ -50,28 +50,6 @@ export function interior({ world, shape, tube, wood, iron, hand, drum }) {
   shape(hand, iron, 0, 0.051, 0.071, 0.018, 0.043, 0.016).rotation.x = 0.55;
   shape(hand, iron, 0, -0.055, -0.019, 0.033, 0.029, 0.039, ring).rotation.y =
     Math.PI / 2;
-  shape(
-    hand,
-    linen,
-    0.034,
-    -0.162,
-    0.173,
-    0.065,
-    0.14,
-    0.063,
-    tube,
-  ).rotation.x = 2.05;
-  shape(
-    hand,
-    0x8c4529,
-    0.024,
-    -0.072,
-    0.061,
-    0.039,
-    0.073,
-    0.047,
-    new M.SphereGeometry(1, 9, 6),
-  ).rotation.x = 0.44;
   for (let i = 0; i < 6; i++) {
     const angle = (i * Math.PI) / 3;
     shape(

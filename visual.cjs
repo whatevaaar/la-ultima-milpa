@@ -25,8 +25,10 @@ async function run() {
  if(step==='jacinta'){
  press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
  }
+ if(step==='ofrenda'){
+ app.player.yaw=0;press('KeyE');press('KeyE');app.player.yaw=Math.PI/2;tick(12)
+ }
  if(step==='entrega'){
- app.player.yaw=0;press('KeyE');press('KeyE');app.player.yaw=Math.PI/2
  press('KeyW',12);app.player.pitch=-.26
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);press('KeyE');tick(45)
  }
@@ -36,15 +38,22 @@ async function run() {
  if(step==='fachada'){app.player.yaw=Math.PI;app.player.pitch=.04}
  if(step==='guardia'){
  app.player.yaw=0
- press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',22)
+ press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',27);app.player.pitch=-.18;tick(14)
+ }
+ if(step==='luz'){
+ press('KeyE');press('KeyE');press('KeyN');press('KeyE')
+ press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
+ app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
  if(step==='noche'){
- press('KeyE');press('KeyE');press('KeyN');press('KeyE');press('KeyN');tick(150)
+ app.player.yaw=Math.PI/2;press('KeyS',10);app.player.yaw=0
+ press('KeyS',43);press('KeyN');tick(150)
  }
+ if(step==='paso'){tick(14)}
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
  tick()
  draw(world,camera)
- return {gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
+ return {carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
  }
  `,
     },
@@ -89,11 +98,14 @@ async function run() {
     for (const name of [
       "casa",
       "jacinta",
+      "ofrenda",
       "entrega",
       "pozo",
       "fachada",
       "guardia",
+      "luz",
       "noche",
+      "paso",
       "tambor",
     ]) {
       const status = await page.evaluate((n) => window.capture(n), name);
@@ -102,14 +114,16 @@ async function run() {
         status.phase,
         name === "guardia"
           ? "night"
-          : ["noche", "tambor"].includes(name)
+          : ["noche", "paso", "tambor"].includes(name)
             ? "raid"
             : "day",
       );
       if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
       if (name === "jacinta")
         assert.match(await page.locator("footer").innerText(), /JACINTA/);
+      if (name === "ofrenda") assert.ok(status.carry);
       if (name === "entrega") assert.ok(status.gift);
+      if (name === "luz") assert.match(await page.locator("footer").innerText(), /LUZ/);
       if (name === "pozo")
         assert.match(await page.locator("aside").innerText(), /Sacar/);
       if (name === "guardia")

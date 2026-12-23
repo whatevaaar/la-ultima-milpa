@@ -170,21 +170,20 @@ test("Capturar el ratón descarta el salto inicial y permite apuntar enseguida",
 });
 test("La escala y las prendas cambian entre visitantes sin duplicar el arma", async () => {
   const g = await session(5);
-  const silhouette = () =>
-    g.actors[0].body.children.filter((o) => o.visible).map((o) => o.id);
+  const tomas = g.world.getObjectByName("Tomas");
+  const luz = g.world.getObjectByName("Luz");
   const jacinta = g.world.getObjectByName("Jacinta");
   assert.ok(jacinta.visible);
   assert.equal(g.actors[0].body.visible, false);
   assert.equal(g.actors[0].weapon.visible, false);
   g.press("KeyN");
   g.press("KeyE");
-  const tomas = silhouette();
+  assert.ok(tomas.visible && !luz.visible);
   g.press("KeyN");
   g.press("KeyE");
-  const luz = silhouette();
+  assert.ok(luz.visible && !tomas.visible);
   assert.equal(jacinta.visible, false);
-  assert.notDeepEqual(luz, tomas);
-  assert.ok(g.actors[0].body.visible);
+  assert.equal(g.actors[0].body.visible, false);
   assert.equal(g.actors[1].body.visible, false);
 });
 test("El mundo refleja cada mazorca y cada surco ocupado", async () => {
@@ -361,4 +360,89 @@ test("La mazorca sólo aparece en las manos después de un regalo válido", asyn
   assert.equal(g.state.light, 4);
   g.press("KeyW", 22);
   assert.ok(Math.hypot(g.pos.x + 2.8, g.pos.z + 2.5) >= .61);
+});
+
+test("Los pasos alternan, la amenaza levanta la pistola y al perder contacto la baja", async () => {
+  const g=await raid(1);
+  const [a]=g.actors;
+  const [right,left]=a.limbs;
+  assert.equal(a.weapon.parent,right.elbow);
+  g.tick(8);
+  const first=right.hip.rotation.x-left.hip.rotation.x;
+  g.tick(18);
+  assert.ok(first*(right.hip.rotation.x-left.hip.rotation.x)<0);
+  for(let i=0;i<600 && !a.cue.active;i++)g.tick();
+  assert.ok(a.cue.active);
+  g.tick(12);
+  assert.ok(a.aim>.9);
+  g.press("KeyF");
+  g.press("KeyA",10);
+  assert.ok(a.cue.active && g.pos.x > -1);
+  g.press("KeyW",5);
+  g.press("KeyA",16);
+  g.press("ControlLeft",20);
+  assert.equal(a.cue.active,false);
+  assert.ok(a.aim<.15);
+});
+
+test("La recarga interrumpida suelta el cartucho sin alterar la reserva",async()=>{
+  const g=await raid(5);
+  const reserve=g.gun.reserve;
+  g.press("KeyR",14);
+  g.press("ArrowRight",6);
+  g.press("ArrowDown",6);
+  assert.ok(g.loading.getObjectByName("Pinza"));
+  assert.ok(g.cartridge.visible);
+  g.win.onmousedown({button:2});
+  g.tick(15);
+  assert.ok(!g.cartridge.visible && !g.loading.visible);
+  assert.equal(g.gun.reserve,reserve);
+  const finger=g.hand.getObjectByName("Índice");
+  const before=finger.rotation.y;
+  g.shoot();
+  assert.ok(finger.rotation.y<before);
+  assert.equal(g.gun.loaded,1);
+});
+
+test("Tomás y Luz reciben la mazorca en sus manos y se retiran antes de la redada",async()=>{
+  const g=await session(5);
+  g.press("KeyW",49);
+  for(let i=0;i<4;i++)g.press("KeyE");
+  g.press("KeyS",38);
+  g.press("KeyE");
+  for(const name of ["Tomas","Luz"]){
+    g.press("KeyN");
+    g.press("KeyE");
+    const body=g.world.getObjectByName(name);
+    const gift=body.getObjectByName("Maíz");
+    assert.ok(body.visible && !gift.visible);
+    g.press("KeyW",49);
+    g.player.yaw=Math.PI/2;
+    g.press("KeyE",26);
+    assert.ok(gift.visible);
+    assert.equal(gift.parent.name,"Codo");
+    g.player.yaw=0;
+    g.press("KeyS",49);
+  }
+  g.press("KeyN");
+  assert.equal(g.state.phase,"raid");
+  for(const name of ["Tomas","Luz","Jacinta","Mano de trabajo"])
+    assert.equal(g.world.getObjectByName(name).visible,false);
+  assert.ok(g.actors.every(a=>a.body.visible && a.weapon.visible));
+});
+
+test("La mano de trabajo se retira al entregar la última mazorca",async()=>{
+  const g=await session(2);
+  const palm=g.camera.getObjectByName("Mano de trabajo");
+  g.press("KeyW",49);
+  assert.ok(!palm.visible);
+  g.press("KeyE",14);
+  assert.ok(palm.visible);
+  const depth=palm.position.z;
+  g.player.yaw=Math.PI/2;
+  g.tick(2);
+  assert.ok(palm.position.z<depth);
+  g.press("KeyE",14);
+  assert.ok(!palm.visible);
+  assert.ok(g.world.getObjectByName("Mazorca recibida").visible);
 });

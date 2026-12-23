@@ -1,4 +1,4 @@
-export function furnish({ world, shape, wall, tube, wood, iron, visitor }) {
+export function furnish({ world, shape, wall, tube, wood, iron }) {
   const box = (...args) => shape(world, ...args);
   // Rear exit with a lintel and a visible trail.
   wall(0xd7a577, -1.1, 1.6, 5.4, 5.8, 3.2, 0.3);
@@ -42,14 +42,6 @@ export function furnish({ world, shape, wall, tube, wood, iron, visitor }) {
   for (let i = 0; i < 3; i++)
     box(0x936138, 2 + i * 0.47, 0.34, 0.48, 0.45, 0.69, 0.21).rotation.x =
       -0.22;
-  for (const d of [-1, 1]) {
-    shape(visitor, 0x291c18, 0.075 * d, 1.69, 0.163, 0.052, 0.032, 0.022);
-    shape(visitor, 0x281b17, 0.13 * d, 0.08, 0.05, 0.21, 0.16, 0.31);
-  }
-  shape(visitor, wood, 0, 1.63, 0.17, 0.073, 0.092, 0.06);
-  shape(visitor, 0x21171a, 0, 1.59, 0.17, 0.21, 0.04, 0.04);
-  shape(visitor, wood, 0, 0.96, 0, 0.57, 0.095, 0.38);
-  shape(visitor, 0xad8651, 0, 0.96, 0.2, 0.11, 0.092, 0.04);
 }
 
 // Keep original transforms for collision and ray tests. Only render the batches.

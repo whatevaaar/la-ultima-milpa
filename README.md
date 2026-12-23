@@ -28,7 +28,7 @@ La luz direccional proyecta sombras. El quinqué afecta a la detección dentro d
 
 - `npm test` ejecuta la simulación de las rutas completas con cámara, geometría, eventos de entrada e intersecciones de Three.js. Sustituye el navegador, los píxeles y el audio.
 - `browser.cjs` comprueba la compilación publicada localmente, desde la captura del puntero hasta el desenlace y un fallo de carga.
-- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar ocho momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
+- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar once momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
 
 ## El agua y la noche
 
@@ -49,3 +49,9 @@ Durante el día y las visitas, mantener Tab para consultar las provisiones. Tras
 El modelo de umbral/jacinta.js agrupa las facetas por articulación y usa color por vértice. Comparar jacinta.png con entrega.png para revisar la silueta, la dirección de la mirada y el agarre del maíz. La entrega descuenta el recurso al aceptar la acción. La animación no bloquea los controles.
 
 Para revisar la visita con el jarro, abrir con ?seed=2 y pasar la primera noche sin haberle dado maíz. Acercarse al umbral y pulsar E. Jacinta debe quedarse con agua en el jarro hasta el amanecer. Al pasar a la redada el personaje y sus objetos quedan fuera de escena.
+
+## Personajes y manos
+
+Los modelos se construyen con secciones y facetas en carving.js. Jacinta, Tomás y Luz tienen su propio cuerpo. Los dos visitantes de la redada comparten las articulaciones de figure.js, con vestuarios y siluetas diferentes. La pose de marcha depende de la distancia recorrida. La jerarquía visible de cada personaje también se usa para detectar los impactos.
+
+La mano de trabajo sostiene una mazorca mientras quede grano durante el día. En la redada, hands.js separa el agarre y el índice de la mano que mueve el cartucho. La lógica de munición sigue en game/reload.js. Revisar las capturas ofrenda, entrega, guardia, luz, noche, paso y tambor al tocar las poses. Los recorridos de routes.test.js verifican el movimiento, la interrupción de la recarga y la pérdida de contacto visual.
