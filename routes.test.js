@@ -159,6 +159,8 @@ test("La mano muestra el cartucho sólo entre tomar y asentar", async () => {
   g.press("ArrowRight", 5);
   g.press("ArrowDown", 5);
   assert.ok(g.cartridge.visible);
+  assert.match(g.querySelector("#reload").textContent,/↑ · Cargar/);
+  assert.equal(g.querySelector("aside").textContent,"");
   g.press("ArrowUp", 10);
   g.press("KeyR", 12);
   assert.equal(g.gun.loaded, 3);

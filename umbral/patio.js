@@ -57,7 +57,7 @@ export function createGame(window, backend, effects) {
     menu = $("main"),
     notice = $("aside"),
     voice = $("footer"),
-    cue = $("#cue");
+    cue = $("#cue"), reloadPrompt=$("#reload");
   function speak(speaker="",line=""){voice.dataset.speaker=speaker;voice.textContent=line;}
   const fallback = location.hash === "#webgl";
   const renderer = backend ?? new M.WebGPURenderer({ forceWebGL: fallback }),
@@ -1019,12 +1019,9 @@ export function createGame(window, backend, effects) {
     rounds.forEach(
       (o, i) => (o.material = materials.get(gun.chambers[i] ? gold : iron)),
     );
-    notice.textContent = isWeaponReady(gun)
-      ? ""
-      : "→  ↓  ↑"
-          .split("  ")
-          .map((a, i) => (gun.rlStep === i ? "【" + a + "】" : a))
-          .join("　") + "　 ·　 R cerrar";
+    reloadPrompt.textContent=isWeaponReady(gun)?"":gun.rlPhase==="operate"
+      ? ["→ · Alinear","↓ · Tomar","↑ · Cargar"][gun.rlStep]+"\nR · Cerrar"
+      : "R · Cerrar";
     $("span").textContent =
       "● ".repeat(gun.loaded) +
       "○ ".repeat(6 - gun.loaded) +
@@ -1069,8 +1066,8 @@ export function createGame(window, backend, effects) {
     aim();
     if (!ended && active) {
       if (state.phase === "raid") {
+        notice.textContent="";
         if(drawn)animateGun(dt);
-        else notice.textContent="";
         if (canBargain()) notice.textContent = offer(state).split("    ").join("\n");
       } else {
         jacinta.update(time,dt,pos);
@@ -1078,7 +1075,7 @@ export function createGame(window, backend, effects) {
         dayFrame(dt);
         if(drawn){
           animateGun(dt);
-          if(isWeaponReady(gun)) notice.textContent="Q · Guardar el arma";
+          notice.textContent=isWeaponReady(gun)?"Q · Guardar el arma":"";
           const maize=world.getObjectByName("Mano de trabajo");
           maize.visible=false;
         }
@@ -1088,6 +1085,7 @@ export function createGame(window, backend, effects) {
     $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
     $("i").hidden = !active || !drawn;
     if (active && drawn) $("i").hidden = !isWeaponReady(gun);
+    if(!drawn || !active)reloadPrompt.textContent="";
     if (!active) {speak();notice.textContent=cue.textContent="";}
 
     renderer.render(world, camera);

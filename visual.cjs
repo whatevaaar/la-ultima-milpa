@@ -189,7 +189,7 @@ async function run() {
         assert.match(await page.locator("aside").innerText(), /guardia/);
       assert.equal(status.field, ["casa", "jacinta"].includes(name) ? 5 : 3);
       assert.deepEqual(failures, []);
-      if (name === "tambor") assert.ok(status.round);
+      if (name === "tambor"){assert.ok(status.round);assert.match(await page.locator("#reload").innerText(),/Cargar/);}
       if(name==="trato") assert.match(await page.locator("aside").innerText(),/Negarse/);
       if(!process.env.FRAME || process.env.FRAME===name) await page.screenshot({
         timeout: 90000,

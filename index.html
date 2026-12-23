@@ -22,9 +22,11 @@
     footer::before{content:attr(data-speaker);display:block;font:700 10px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#e1ae75;margin-bottom:3px}
     #cue{position:fixed;top:6%;left:50%;transform:translateX(-50%);font:600 12px system-ui;color:#e8c69b;text-shadow:0 2px 5px #000;background:#14120ed9;padding:7px 10px;border-radius:3px}
     aside:empty,footer:empty,#cue:empty{display:none}
+    #reload{position:fixed;right:3%;bottom:12%;font:600 14px/1.45 system-ui;white-space:pre-line;background:#16130ff0;border-left:2px solid #b89565;padding:8px 12px;max-width:180px;color:#fff3df}
+    #reload:empty{display:none}
     #ammo{position:fixed;bottom:4%;right:3%;font:600 14px monospace;text-shadow:0 2px 3px #000;background:#16130fb3;border-radius:2px;padding:5px 8px}
     i{position:fixed;top:50%;left:50%;margin:-2px;width:4px;height:4px;background:#f4e5ce;box-shadow:0 0 3px #000;border-radius:50%}
-    @media(max-width:600px){main{padding:5vh 6vw}header{font-size:12px;min-width:180px}aside{top:55%;max-width:84vw}footer{bottom:3%;max-width:84vw;padding:8px 12px}#ammo{bottom:auto;top:3%;font-size:12px}}
+    @media(max-width:600px){main{padding:5vh 6vw}header{font-size:12px;min-width:180px}aside{top:55%;max-width:84vw}footer{bottom:3%;max-width:84vw;padding:8px 12px}#ammo{bottom:auto;top:3%;font-size:12px}#reload{bottom:auto;top:11%;font-size:12px}}
     @media(max-height:430px){main{padding:4vh 6vw}main p{margin:.5em 0}#settings{margin:8px 0}footer{bottom:3%}aside{top:52%}}
   </style>
   <body>
@@ -32,6 +34,7 @@
     <aside aria-label="Interacción"></aside>
     <footer data-speaker="" aria-label="Diálogo"></footer>
     <output id="cue" aria-label="Indicio sonoro"></output>
+    <output id="reload" aria-label="Recarga"></output>
     <span id="ammo"></span><i></i>
     <main>
       <small>TRES DÍAS PARA SOBREVIVIR</small>
