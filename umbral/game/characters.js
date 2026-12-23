@@ -16,7 +16,7 @@ export function harmCharacter(state,id){
  p.alive=false;p.fear=3;p.resentment=3;
  rememberCharacter(state,id,"violence");
  for(const other of characterIds.filter(x=>x!==id && state.people[x].alive)){
-   state.people[other].fear++;state.people[other].resentment++;
+   state.people[other].fear+=2;state.people[other].resentment++;
    rememberCharacter(state,other,"heard-violence");
  }
  return true;

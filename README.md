@@ -79,8 +79,7 @@ también la siembra húmeda, la jarra vacía, la visita y el surco seco.
 ## Reconstrucción · siete fases
 
 Cada jornada termina con un encuentro jugable, desde el primer día. N en casa
-inicia el siguiente encuentro o, si ya se resolvió, el amanecer. A los 90 segundos
-de actividad diurna el encuentro se inicia aunque sigas afuera.
+inicia el siguiente encuentro o, si ya se resolvió, el amanecer. Las labores consumen horas; caminar y explorar no gastan luz.
 
 - Q saca o guarda el arma. Encañonar a un visitante durante un instante lo vuelve
   hostil, disparar antes del anochecer precipita la confrontación. Dos cartuchos
@@ -101,3 +100,21 @@ ocultación, otra con combate y mediación, y la diferencia de presión tras mat
 al primer visitante. Las rutas sin disparar son posibles, pero el estado final
 varía. Se conserva la semilla y la escasez. No se añaden esperas para alargar
 artificialmente la partida.
+
+## El hermano · relaciones y consecuencias
+
+El día tiene seis horas de trabajo y no termina por un contador de segundos.
+El jugador decide cuándo volver a casa y pulsar N. El encuentro conserva su
+propio tiempo de reacción. H pregunta por el motivo de una visita; guardar el
+arma durante el trato sólo prolonga la conversación una vez. Si queda un único
+visitante herido, guarda el arma y H permite dejarlo ir.
+
+Después de dañar al hermano de Jacinta, acércate a la puerta. H confiesa,
+V miente, G guarda silencio. La verdad y lo que Jacinta cree son estados
+distintos. Al tercer día puede volver, según lo que hayas dicho y quién haya
+sobrevivido. Una disculpa no transforma el resentimiento en una recompensa.
+Apuntar o disparar a civiles altera sus recuerdos y disponibilidad.
+
+Las tablas rotas dejan restos físicos; repararlas cuesta dos horas y recupera
+una sola tabla. El reloj compacto se oculta durante los enfrentamientos; el
+inventario completo conserva Tab. Las opciones están debajo del diálogo.

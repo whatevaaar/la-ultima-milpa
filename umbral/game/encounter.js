@@ -23,9 +23,9 @@ export function intervene(raid, action, {near,drawn,wounded,alone}) {
     raid.grace+=3;
     return "ask";
   }
-  if(action==="lower"&&!drawn&&!raid.lowered&&!raid.fired&&!raid.threatened&&raid.grace>0){
-    raid.lowered=true;
-    raid.grace+=4;
+  if(action==="lower"&&!drawn&&!raid.lowered&&!raid.fired&&(raid.grace>0||raid.threatened)){
+    raid.lowered=true;raid.threatened=false;
+    raid.grace=Math.max(raid.grace,2)+4;
     return "lower";
   }
   // Wounded, isolated visitors can leave; no food or ammo is created.

@@ -115,7 +115,7 @@ async function run() {
   });
   try {
     const page = await browser.newPage({
-      viewport: { width: 960, height: 540 },
+      viewport: { width: Number(process.env.WIDTH || 960), height: Number(process.env.HEIGHT || 540) },
     });
     const failures = [];
     page.on("pageerror", (e) => failures.push(e.message));
@@ -154,6 +154,9 @@ async function run() {
         assert.ok(await page.evaluate(()=>window.capture("puerta-rota-recheck")).then(s=>!s.bar));
       }else if(name==="jacinta-duelo"){
         assert.equal(status.phase,"night");assert.match(await page.locator("aside").innerText(),/Decir la verdad/);
+        const dialog=await page.locator("footer").boundingBox(),choices=await page.locator("aside").boundingBox();
+        assert.ok(dialog.y+dialog.height<=choices.y || dialog.x+dialog.width<=choices.x);
+        assert.ok(dialog.y>page.viewportSize().height*.48);
       }else if(name==="reloj"){
         assert.equal(status.phase,"day");
         assert.match(await page.locator("header").innerText(),/Mañana/);
@@ -166,7 +169,7 @@ async function run() {
         assert.equal(status.actor,"Hermano");
       }
       assert.deepEqual(failures,[]);
-      await page.screenshot({path:"frames/"+name+".png",timeout:90000});
+      await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
     }
     if(["barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;

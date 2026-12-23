@@ -1,3 +1,5 @@
+import { routineGoal, advanceRoutine } from "./game/routines.js";
+import { daylightHUD, earlyHint } from "./game/ui.js";
 import { breakDoor, registerMark } from "./game/property-state.js";
 import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter } from "./game/characters.js";
 import { daylightLabel } from "./game/clock.js";
@@ -510,9 +512,10 @@ export function createGame(window, backend, effects) {
           " de agua · En el pozo " +
           state.well,
       ];
-    if (state.people[dayCharacter(state.day)].alive && (
-      lookingAt(-2.8, -2.5) ||
-      (pos.x < -1.45 && Math.hypot(pos.x + 2.8, pos.z + 2.5) < 1.8)
+    const neighborPos=state.day===1?jacinta.root.position:guest?.body.position??{x:-2.8,z:-2.5};
+    if (neighborPos && state.people[dayCharacter(state.day)].alive && (
+      lookingAt(neighborPos.x,neighborPos.z) ||
+      (pos.x < -1.45 && Math.hypot(pos.x-neighborPos.x,pos.z-neighborPos.z)<1.8)
     ))
       return [
         "give",
@@ -547,7 +550,7 @@ export function createGame(window, backend, effects) {
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    cue.textContent=state.phase==="day" && state.light===0?(pos.z>0?"N · Anochecer":"Sin luz para labores · vuelve a casa"):"";
+    cue.textContent=state.phase==="day" && state.light===0?(pos.z>0?"N · Anochecer":"Sin luz para labores · vuelve a casa"):earlyHint(state,time,action);
   }
   function interact(code) {
     const action =
@@ -607,6 +610,7 @@ export function createGame(window, backend, effects) {
     document.exitPointerLock();
     menu.hidden = false;
     $("#settings").hidden = true;
+    $("#controls").hidden = true;
     $("h1").textContent = title;
     $("p").textContent = line;
     $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
@@ -762,9 +766,10 @@ export function createGame(window, backend, effects) {
     rustle("shot");
   };
   function civilians(){return [{id:"jacinta",body:jacinta.root},...(guest?[{id:state.phase==="night"?"tomas":dayCharacter(state.day),body:guest.body}]:[])].filter(p=>p.body.visible&&state.people[p.id].alive);}
-  let civilThreat=0;
+  let civilThreat=0,civilThreatId="";
   function civilianThreat(dt){
     const target=focus&&drawn&&civilians().find(p=>lookingAt(p.body.position.x,p.body.position.z)&&passage(boxes,[pos.x,pos.z],[p.body.position.x,p.body.position.z]));
+    if(target?.id!==civilThreatId){civilThreat=0;civilThreatId=target?.id??"";}
     civilThreat=target?civilThreat+dt:0;
     if(target && civilThreat>.6)threatenCharacter(state,target.id);
   }
@@ -1106,17 +1111,25 @@ export function createGame(window, backend, effects) {
         else if(!drawn && visit.fired && actors.filter(a=>!a.dead).length===1 && nearbyVisitors().some(a=>a.wounded))notice.textContent="H · Dejarlo ir";
       } else {
         civilianThreat(dt);
+        if(state.phase==="day" && !kinRevisit(state)){
+          for(const person of civilians()){
+            const goal=routineGoal(state.people[person.id],state.day,[-2.8,-2.5]);
+            advanceRoutine(person.body.position,goal,dt);
+          }
+        }
         if(state.people.jacinta.alive)jacinta.update(time,dt,pos);
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         if(drawn){
           animateGun(dt);
           notice.textContent=isWeaponReady(gun)?"Q · Guardar el arma":"";
+          if(civilThreatId && civilThreat>.6)speak(civilThreatId==="jacinta"?"Jacinta":civilThreatId==="tomas"?"Tomás":"Luz","Baja eso. No te acerques.");
           const maize=world.getObjectByName("Mano de trabajo");
           maize.visible=false;
         }
       }
     }
+    $("#daylight").textContent=active?daylightHUD(state):"";
     status.hidden = !active || !keys.has("Tab");
     $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
     $("i").hidden = !active || !drawn;
@@ -1135,6 +1148,7 @@ export function createGame(window, backend, effects) {
     } else {
       menu.hidden = false;
       $("#settings").hidden = true;
+    $("#controls").hidden = true;
       button.disabled = true;
       window.failed();
     }

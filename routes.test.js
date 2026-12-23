@@ -788,7 +788,7 @@ test("Jacinta puede recibir un disparo real, no reaparece ni vuelve a pedir favo
  g.shoot();
  assert.equal(g.state.people.jacinta.alive,false);
  assert.equal(g.state.shots,1);assert.equal(g.gun.loaded,1);
- assert.ok(g.state.people.tomas.fear>0);
+ assert.ok(g.state.people.tomas.fear>=2);
  g.pos.set(0,1.58,4.1);g.press("KeyN");assert.equal(root.visible,false);
 });
 
@@ -818,4 +818,29 @@ test("Las astillas persisten al día siguiente y reparar cambia el mundo y el sa
  assert.match(g.querySelector("aside").textContent,/reparar/);
  g.press("KeyE");assert.equal(g.state.boards,1);
  assert.ok(!g.world.getObjectByName("Astillas de la puerta").visible);
+});
+
+test("El reloj diurno sigue visible sin Tab y desaparece al entrar en conflicto",async()=>{
+ const g=await session(1);assert.match(g.querySelector("#daylight").textContent,/Mañana/);
+ assert.ok(g.querySelector("header").hidden);
+ g.press("KeyN");assert.equal(g.querySelector("#daylight").textContent,"");
+});
+
+test("Apuntar a Jacinta provoca miedo real y no consume munición",async()=>{
+ const g=await session(1);g.press("KeyW",49);g.press("KeyQ");g.player.yaw=Math.PI/2;
+ g.win.onmousedown({button:2});g.tick(24);
+ assert.ok(g.state.people.jacinta.fear>=2);assert.equal(g.gun.loaded,2);
+ g.win.onmouseup({button:2});g.press("KeyQ");g.press("KeyE");
+ assert.equal(g.state.gifts.length,0);
+});
+test("Perdonar a un hermano herido deja una persona viva que puede dar su versión",async()=>{
+ const g=await session(1);g.press("KeyN");g.press("KeyW",34);
+ for(let n=0;n<250;n++){
+  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
+  if(g.querySelector("aside").textContent.includes("Preguntar"))break;
+ }
+ const a=g.actors[0];a.wounded=true;g.visit.fired=true;
+ g.press("KeyQ");g.press("KeyH");
+ assert.equal(g.state.phase,"night");assert.equal(g.state.kinOutcome,"wounded");
+ assert.ok(g.state.people.hermano.alive);
 });

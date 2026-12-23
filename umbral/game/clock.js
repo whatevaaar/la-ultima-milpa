@@ -1,6 +1,5 @@
 // The day advances only through meaningful commitments, never wall-clock time.
 export const DAYLIGHT=6;
-export function daylightCost(hours, action){return hours[action]??0;}
 export function startDay(fatigue){return Math.max(0,DAYLIGHT-fatigue);}
 export function spendDaylight(state,cost){
   if(cost<0||state.light<cost)return false;
