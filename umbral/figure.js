@@ -103,24 +103,23 @@ export function wardrobe(M, body, shape, tube) {
   const hatband = shape(body, 0x3b2120, 0, 1.88, 0, 0.235, 0.048, 0.235, tube);
   const straw = new M.MeshStandardMaterial({ color: 0xc2985e });
   const felt = brim.material;
-  const clothing = [0x982f24, 0x394d53, 0x716837].map(
+  const [blue, green] = [0x394d53, 0x716837].map(
     (color) => new M.MeshStandardMaterial({ color }),
   );
   const dark = coat.material;
   return (day) => {
-    const jacinta = day === 1,
-      tomas = day === 2,
+    const tomas = day === 2,
       luz = day === 3;
-    wrap.visible = skirt.visible = jacinta || luz;
-    wrap.material = clothing[luz ? 2 : 0];
+    wrap.visible = skirt.visible = luz;
+    wrap.material = green;
     braid.visible = luz;
-    knot.visible = jacinta || luz;
+    knot.visible = luz;
     satchel.visible = strap.visible = luz || day === 0;
     brim.visible = crown.visible = hatband.visible = tomas || day === 0;
     brim.material = crown.material = tomas ? straw : felt;
     brim.scale.y = tomas ? 0.031 : 0.056;
     moustache.visible = tomas || day === 0;
-    coat.material = day ? clothing[day - 1] : dark;
-    body.scale.setScalar(jacinta ? 0.92 : luz ? 0.97 : 1);
+    coat.material = luz ? green : tomas ? blue : dark;
+    body.scale.setScalar(luz ? 0.97 : 1);
   };
 }

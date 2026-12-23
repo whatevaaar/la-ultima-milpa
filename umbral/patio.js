@@ -1,3 +1,4 @@
+import { makeJacinta } from "./jacinta.js";
 import { valley, firmament } from "./valley.js";
 import { rig, pose, wardrobe } from "./figure.js";
 import {
@@ -310,6 +311,7 @@ export function createGame(window, backend, effects) {
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
   const showWell = buildWell({ world, shape, wall, tube, wood, iron });
+  const jacinta = makeJacinta(world);
   const actors = patrol(seed);
   for (const [i, a] of actors.entries()) {
     a.body = i ? visitor.clone() : visitor;
@@ -412,7 +414,13 @@ export function createGame(window, backend, effects) {
     hand.visible = pistol.visible = raid;
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
-    visitor.visible = day || raid || caller;
+    jacinta.show(
+      day && state.day === 1,
+      state.phase === "night" && state.night === "water",
+      Boolean(state.reply),
+      time,
+    );
+    visitor.visible = !jacinta.root.visible && (day || raid || caller);
     showWell.update(state);
     visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
     for (const a of actors) {
@@ -575,6 +583,7 @@ export function createGame(window, backend, effects) {
     else if (action === "sleep" && state.night && state.night !== "quiet")
       fx.layer(275, -0.28, 0.66, 0.37);
     else sound(action === "pick" ? 265 : 150);
+    if (action === "give" && state.day === 1) jacinta.give(time);
     if (action === "give" && state.day === 2) gun.reserve += 2;
     if (state.phase === "lost")
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
@@ -772,6 +781,7 @@ export function createGame(window, backend, effects) {
         Math.abs(pos.x) > 6 ||
         pos.z < -8 ||
         pos.z > (state.phase === "raid" ? 8 : 5) ||
+        (jacinta.root.visible && Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<.61) ||
         boxes.some((box) => blocked(box, pos))
       )
         pos[axis] = old;
@@ -1042,7 +1052,10 @@ export function createGame(window, backend, effects) {
         animateGun();
         if (visit.called && !visit.fired && isWeaponReady(gun))
           notice.textContent = "E · " + offer(state);
-      } else dayFrame();
+      } else {
+        jacinta.update(time,dt,pos);
+        dayFrame();
+      }
     }
     status.hidden = !active || state.phase === "raid" ||
       (time > statusUntil && !keys.has("Tab"));

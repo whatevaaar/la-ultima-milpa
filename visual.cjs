@@ -25,8 +25,13 @@ async function run() {
  if(step==='jacinta'){
  press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
  }
+ if(step==='entrega'){
+ app.player.yaw=0;press('KeyE');press('KeyE');app.player.yaw=Math.PI/2
+ press('KeyW',12);app.player.pitch=-.26
+ app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);press('KeyE');tick(45)
+ }
  if(step==='pozo'){
- app.player.yaw=0;press('KeyE');press('KeyE');press('KeyW',15);app.player.pitch=-.28
+ app.player.yaw=Math.PI/2;press('KeyS',12);app.player.yaw=0;press('KeyW',15);app.player.pitch=-.28
  }
  if(step==='fachada'){app.player.yaw=Math.PI;app.player.pitch=.04}
  if(step==='guardia'){
@@ -39,7 +44,7 @@ async function run() {
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
  tick()
  draw(world,camera)
- return {phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
+ return {gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch}
  }
  `,
     },
@@ -84,6 +89,7 @@ async function run() {
     for (const name of [
       "casa",
       "jacinta",
+      "entrega",
       "pozo",
       "fachada",
       "guardia",
@@ -103,6 +109,7 @@ async function run() {
       if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
       if (name === "jacinta")
         assert.match(await page.locator("footer").innerText(), /JACINTA/);
+      if (name === "entrega") assert.ok(status.gift);
       if (name === "pozo")
         assert.match(await page.locator("aside").innerText(), /Sacar/);
       if (name === "guardia")

@@ -172,7 +172,9 @@ test("La escala y las prendas cambian entre visitantes sin duplicar el arma", as
   const g = await session(5);
   const silhouette = () =>
     g.actors[0].body.children.filter((o) => o.visible).map((o) => o.id);
-  const jacinta = silhouette();
+  const jacinta = g.world.getObjectByName("Jacinta");
+  assert.ok(jacinta.visible);
+  assert.equal(g.actors[0].body.visible, false);
   assert.equal(g.actors[0].weapon.visible, false);
   g.press("KeyN");
   g.press("KeyE");
@@ -180,9 +182,9 @@ test("La escala y las prendas cambian entre visitantes sin duplicar el arma", as
   g.press("KeyN");
   g.press("KeyE");
   const luz = silhouette();
-  assert.notDeepEqual(jacinta, tomas);
+  assert.equal(jacinta.visible, false);
   assert.notDeepEqual(luz, tomas);
-  assert.notDeepEqual(jacinta, luz);
+  assert.ok(g.actors[0].body.visible);
   assert.equal(g.actors[1].body.visible, false);
 });
 test("El mundo refleja cada mazorca y cada surco ocupado", async () => {
@@ -228,8 +230,15 @@ test("Jacinta puede llevarse agua o irse con el jarro vacío", async () => {
     const g = await session(2);
     g.press("KeyN");
     assert.equal(g.state.night, "water");
+    assert.ok(g.world.getObjectByName("Jacinta").visible);
+    assert.equal(g.actors[0].body.visible, false);
     g.press("KeyW", 23);
+    const jar = g.world.getObjectByName("Jarro");
+    const water = jar.getObjectByName("Agua del jarro");
+    assert.ok(jar.visible && !water.visible);
     if (answer) g.press("KeyE");
+    assert.equal(water.visible, answer);
+    assert.ok(g.world.getObjectByName("Jacinta").visible);
     g.press("KeyN");
     assert.equal(g.state.day, 2);
     assert.equal(g.state.water, answer ? 1 : 2);
@@ -327,4 +336,29 @@ test("Tab consulta las provisiones sin consumir luz y al soltarlo despeja la vis
   const earth = g.world.getObjectByName("Tierra");
   earth.geometry.computeBoundingBox();
   assert.ok(earth.geometry.boundingBox.max.y > .4);
+});
+
+test("La mazorca sólo aparece en las manos después de un regalo válido", async () => {
+  const g = await session(2);
+  const woman = g.world.getObjectByName("Jacinta");
+  const ear = woman.getObjectByName("Mazorca recibida");
+  const face = woman.getObjectByName("Rostro");
+  const hands = woman.getObjectByName("Manos");
+  g.press("KeyW", 49);
+  g.player.yaw = Math.PI / 2;
+  g.press("KeyE");
+  assert.equal(ear.visible, false);
+  g.player.yaw = 0;
+  g.press("KeyE");
+  g.player.yaw = Math.PI / 2;
+  g.press("KeyW", 12);
+  g.press("KeyE", 18);
+  assert.ok(ear.visible && face.rotation.x > .2);
+  const reach = hands.rotation.x;
+  g.tick(36);
+  assert.ok(hands.rotation.x < reach - .4);
+  assert.equal(g.state.grain, 0);
+  assert.equal(g.state.light, 4);
+  g.press("KeyW", 22);
+  assert.ok(Math.hypot(g.pos.x + 2.8, g.pos.z + 2.5) >= .61);
 });
