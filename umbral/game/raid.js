@@ -58,6 +58,7 @@ export function patrol(seed) {
 // Only a visible target can be fired on. A sound keeps the search active.
 export function advance(a, dt, { visible, heard, hostile, lit }) {
   if (a.dead) return "down";
+  if(a.stagger>0){a.stagger-=dt;return "listen";}
   a.delay -= dt;
   if (a.delay > 0) return "wait";
   a.alert = heard || visible ? 4 : Math.max(0, a.alert - dt);
@@ -84,7 +85,7 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
   }
   const [x, z] = a.trail[0] ?? a.route[a.index],
     distance = Math.hypot(x - a.x, z - a.z);
-  const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02));
+  const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02) * (a.wounded ? .55 : 1));
   if (distance > 0.03) {
     a.x += ((x - a.x) * stride) / distance;
     a.z += ((z - a.z) * stride) / distance;

@@ -115,11 +115,11 @@ export function conversation(raid, actors, dt, warned, detected) {
     raid.grace = warned ? 12 : 7;
   }
   if (raid.called) raid.grace = Math.max(0, raid.grace - dt);
-  const hostile = raid.fired || (raid.called && raid.grace === 0);
+  const hostile = raid.fired || raid.threatened || (raid.called && raid.grace === 0);
   raid.quiet = detected || !hostile ? 0 : raid.quiet + dt;
   return {
     hostile,
-    canTrade: raid.called && !raid.fired,
+    canTrade: raid.called && !raid.fired && !raid.threatened && raid.grace>0,
     hidden: raid.quiet > 17,
   };
 }

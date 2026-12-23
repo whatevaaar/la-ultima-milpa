@@ -10,6 +10,7 @@ import {
   chooseCover,
   bearing,
   path,
+  passage,
 } from "./game/search.js";
 import { buildWell } from "./well.js";
 import { buildProperty } from "./property.js";
@@ -266,6 +267,7 @@ export function createGame(window, backend, effects) {
     drum = group(hand, 0, 0, 0);
   gun.chambers.fill(false, 2);
   gun.loaded = 2;
+  gun.reserve = 2;
   shape(hand, wood, 0, -0.083, 0.045, 0.055, 0.16, 0.068).rotation.x = -0.28;
   shape(hand, iron, 0, 0.038, -0.125, 0.024, 0.19, 0.024, tube).rotation.x =
     Math.PI / 2;
@@ -331,7 +333,9 @@ export function createGame(window, backend, effects) {
     hp = 2,
     audio,
     phase = 0,
-    effort = 0;
+    effort = 0,
+    drawn = false,
+    aimThreat = 0;
   const state = season(seed);
   let alarmUntil = -1;
   const requests = [
@@ -355,11 +359,11 @@ export function createGame(window, backend, effects) {
   let encounterDay = 0;
   function beginEncounter() {
     encounterDay = state.day;
-    Object.assign(visit,{called:false,fired:false,quiet:0,grace:0});
-    finalDelay=0; contact=false; callUntil=-1;
+    Object.assign(visit,{called:false,fired:false,threatened:false,quiet:0,grace:0});
+    finalDelay=0; contact=false; callUntil=-1; aimThreat=0; drawn=true;
     const route=patrol(seed);
     for(const [i,a] of actors.entries()){
-      Object.assign(a,route[i],{collapse:0,aim:0,seen:null,watchDoor:false,fallSide:1});
+      Object.assign(a,route[i],{collapse:0,aim:0,seen:null,watchDoor:false,fallSide:1,stagger:0,wounded:false});
       a.dead = state.day===1 && i>0;
       a.absent = a.dead;
     }
@@ -392,7 +396,7 @@ export function createGame(window, backend, effects) {
     light.position.set(day ? -6 : 4, day ? 5 : 7, day ? -9 : -10);
     moon.visible = !day;
     lamp.visible = flame.visible = !day;
-    hand.visible = raid;
+    hand.visible = drawn;
     if(!day) carry(state,1,0,0,0);
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
@@ -664,7 +668,14 @@ export function createGame(window, backend, effects) {
     if (active && e.code === "Tab") e.preventDefault?.();
     if (!active || e.repeat) return;
     keys.add(e.code);
-    if (state.phase !== "raid") return interact(e.code);
+    if (e.code === "KeyQ" && isWeaponReady(gun)) {
+      drawn=!drawn;focus=false;hand.visible=drawn;
+      return;
+    }
+    if (state.phase !== "raid" && !(drawn && (e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]))) {
+      if(e.code==="KeyE" && drawn)return;
+      return interact(e.code);
+    }
     if (e.code === "KeyE" && canBargain()) {
       const line = settle(state);
       if (line) endEncounter("trade", "El camino", line);
@@ -701,7 +712,7 @@ export function createGame(window, backend, effects) {
   };
   window.oncontextmenu = (e) => e.preventDefault();
   window.onmousedown = (e) => {
-    if (!active || state.phase !== "raid") return;
+    if (!active || !drawn || !["day","raid"].includes(state.phase)) return;
     if (finalDelay > 0) return;
     if (e.button === 2) {
       if (!isWeaponReady(gun)) cancelReload(gun, eventSound);
@@ -709,6 +720,12 @@ export function createGame(window, backend, effects) {
       return;
     }
     if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
+    if(state.phase==="day"){
+      act(state,"sleep");
+      if(state.phase==="lost")return finish("El hambre","No te quedan fuerzas.");
+      syncScene();
+    }
+    if(state.phase!=="raid")return;
     aim();
     visit.fired = true;
 
@@ -727,8 +744,10 @@ export function createGame(window, backend, effects) {
     if (target) {
       const localHit = target.body.worldToLocal(hit.point.clone());
       target.fallSide = localHit.x < 0 ? 1 : -1;
-      target.dead = true;
-      if (live.length === 1) finalDelay = 0.65;
+      if(localHit.y<.67 && !target.wounded){
+        target.wounded=true;target.stagger=.8;target.cue.active=false;
+      }else target.dead = true;
+      if (target.dead && live.length === 1) finalDelay = 0.65;
       else
         for (const a of live)
           if (!a.dead) {
@@ -736,8 +755,20 @@ export function createGame(window, backend, effects) {
             a.alert = 4;
           }
     }
+    if(hit && !target) markImpact(hit);
     rustle("shot");
   };
+  const marks=[];
+  const chipMaterial=new M.MeshBasicMaterial({color:0x3c3025});
+  function markImpact(hit){
+    const mark=new M.Mesh(new M.CircleGeometry(.045,7),chipMaterial);
+    const normal=hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    mark.position.copy(hit.point).addScaledVector(normal,.012);
+    mark.quaternion.setFromUnitVectors(new M.Vector3(0,0,1),normal);
+    world.add(mark);marks.push(mark);
+    if(marks.length>32){const old=marks.shift();world.remove(old);old.geometry.dispose();}
+    fx.layer(2200,0,.22,.1);
+  }
   function walk(dt) {
     const delta = new M.Vector3(
       +keys.has("KeyD") - keys.has("KeyA"),
@@ -756,7 +787,7 @@ export function createGame(window, backend, effects) {
             "mobile",
             sprint,
           ) *
-          (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
+          (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1) * (hp===1?.76:1),
       );
     for (const axis of ["x", "z"]) {
       const old = pos[axis];
@@ -779,9 +810,9 @@ export function createGame(window, backend, effects) {
     }
   }
   function canBargain(){
-    if(!visit.called || visit.fired || visit.grace<=0 || !isWeaponReady(gun))return false;
+    if(!visit.called || visit.fired || visit.threatened || visit.grace<=0 || focus || !isWeaponReady(gun))return false;
     return actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<3.5 &&
-      lookingAt(a.x,a.z));
+      lookingAt(a.x,a.z) && passage(boxes,[pos.x,pos.z],[a.x,a.z]));
   }
   function endEncounter(outcome,title,line){
     if (!resolveEncounter(state,outcome)) return;
@@ -791,7 +822,7 @@ export function createGame(window, backend, effects) {
       return;
     }
     pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;
-    focus=false;time=0;finalDelay=0;
+    focus=false;drawn=false;time=0;finalDelay=0;
     syncScene();
   }
   function threat(dt) {
@@ -816,6 +847,9 @@ export function createGame(window, backend, effects) {
           : "Te fuiste sin encender otra luz. La casa quedó sola.",
       );
     }
+    const threatening=focus && actors.some(a=>!a.dead && lookingAt(a.x,a.z));
+    aimThreat=threatening?aimThreat+dt:0;
+    if(aimThreat>.6)visit.threatened=true;
     const { hostile, hidden } = conversation(
       visit,
       actors,
@@ -895,6 +929,7 @@ export function createGame(window, backend, effects) {
         a.weapon.localToWorld(a.glow.position);
         blast(pan, a.glow);
         hp--;
+        state.wounded=true;
         document.body.animate(
           [{ background: "#83291caa" }, { background: "transparent" }],
           350,
@@ -1049,19 +1084,26 @@ export function createGame(window, backend, effects) {
     aim();
     if (!ended && active) {
       if (state.phase === "raid") {
-        animateGun(dt);
+        if(drawn)animateGun(dt);
+        else notice.textContent="";
         if (canBargain() && (state.grain || state.field || state.seeds || state.gifts.includes(3)))
           notice.textContent = "E · " + offer(state);
       } else {
         jacinta.update(time,dt,pos);
         if(guest) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
+        if(drawn){
+          animateGun(dt);
+          if(isWeaponReady(gun)) notice.textContent="Q · Guardar el arma";
+          const maize=world.getObjectByName("Mano de trabajo");
+          maize.visible=false;
+        }
       }
     }
     status.hidden = !active || state.phase === "raid" ||
       (time > statusUntil && !keys.has("Tab"));
-    $("span").hidden = $("i").hidden = state.phase !== "raid" || !active;
-    if (active && state.phase === "raid") $("i").hidden = !isWeaponReady(gun);
+    $("span").hidden = $("i").hidden = !drawn || !active;
+    if (active && drawn) $("i").hidden = !isWeaponReady(gun);
     if (!active) voice.textContent = notice.textContent = "";
 
     renderer.render(world, camera);
@@ -1109,5 +1151,6 @@ export function createGame(window, backend, effects) {
     drum,
     loading,
     cartridge,
+    marks,
   };
 }

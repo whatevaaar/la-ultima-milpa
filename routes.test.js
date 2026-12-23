@@ -279,6 +279,7 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   assert.equal(g.state.alarm, true);
   nightlyFixture(g);
   g.press("KeyE");
+  g.state.ate=true; // isolate the alarm from hunger-induced movement penalties
   g.press("KeyN");
   assert.equal(g.state.phase, "raid");
   g.press("KeyF");
@@ -515,4 +516,36 @@ test("Una partida real de tres días no termina pagando el primer encuentro",asy
   g.press("KeyN");
   assert.equal(g.state.day,2);
   assert.equal(g.title(),"");
+});
+
+test("El revólver se puede sacar desde el primer minuto; disparar precipita un encuentro",async()=>{
+ const g=await session(1);
+ assert.ok(!g.hand.visible);
+ g.shoot();assert.equal(g.gun.loaded,2);
+ g.press("KeyQ");assert.ok(g.hand.visible);
+ g.player.yaw=Math.PI/2;g.shoot();
+ assert.equal(g.state.phase,"raid");
+ assert.equal(g.gun.loaded,1);
+ assert.equal(g.visit.fired,true);
+ assert.equal(g.marks.length,1);
+ g.press("KeyQ");g.shoot();assert.equal(g.gun.loaded,1);
+});
+test("Apuntar de cerca dispara hostilidad sin gastar un cartucho",async()=>{
+ const g=await raid(1);
+ g.press("KeyW",34);
+ for(let n=0;n<250;n++){
+   const a=g.actors[0];
+   g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
+   g.tick();
+   if(g.querySelector("aside").textContent.includes("Entregar"))break;
+ }
+ assert.match(g.querySelector("aside").textContent,/Entregar/);
+ g.win.onmousedown({button:2});
+ g.tick(22);
+ assert.ok(g.visit.threatened);
+ assert.equal(g.visit.fired,false);
+ assert.equal(g.gun.loaded,2);
+ g.win.onmouseup({button:2});
+ g.press("KeyE");
+ assert.equal(g.state.grain,1);
 });
