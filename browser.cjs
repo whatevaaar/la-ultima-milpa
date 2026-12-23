@@ -32,7 +32,7 @@ async function smoke() {
     await page.waitForFunction(
       () =>
         document.pointerLockElement &&
-        document.querySelector("footer").textContent,
+        document.querySelector("aside").textContent.includes("Sal al patio"),
     );
     async function walkUntil(key, text) {
       await page.keyboard.down(key);
