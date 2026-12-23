@@ -1,10 +1,11 @@
+import { eatMeal } from "./survival.js";
 // Both faces cook independently. Same timing under every seed; pause stops the clock.
 export const COOK_MIN=1.4, COOK_MAX=4.4;
 export function startTortilla(){return {stage:"press",presses:0,elapsed:0,first:0};}
 export function finishTortilla(state,result){
  if(!state.cooking)return false;
  state.cooking=null;state.tortillas.push({day:state.day,result});
- if(result==="cooked"||result==="raw"){state.ate=true;state.meals++;}
+ eatMeal(state,result);
  return true;
 }
 export function stepTortilla(state){
@@ -30,5 +31,5 @@ export function tortillaPrompt(c){
  return (c.elapsed<COOK_MIN?"Masa húmeda":c.elapsed<3.2?"Se está dorando":"Se está tostando")+"\nE · "+(c.stage==="first"?"Voltear":"Retirar");
 }
 export function tortillaResult(result){
- return {cooked:"Tortilla cocida",raw:"Quedó cruda",burnt:"Se quemó la masa",abandoned:"Dejaste la masa"}[result]||"";
+ return {cooked:"Tortilla cocida",raw:"Quedó cruda · apenas recuperaste fuerzas",burnt:"Se quemó la masa",abandoned:"Dejaste la masa"}[result]||"";
 }

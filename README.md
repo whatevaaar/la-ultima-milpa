@@ -32,9 +32,9 @@ La luz direccional proyecta sombras. El quinqué afecta a la detección dentro d
 
 ## El agua y la noche
 
-Cada mañana hay seis horas de luz, salvo después de hacer guardia. Caminar no gasta luz. Cortar una mazorca, sembrarla o compartirla cuesta una hora. Cocinar, ocultar maíz bajo la cama, preparar las latas o ir a sacar agua cuesta dos. La jarra contiene dos medidas al empezar y admite tres. El pozo, entre los muros al fondo de la milpa, sólo tiene tres medidas para toda la partida. Sembrar y cocinar gastan una cada vez.
+Cada mañana tiene seis horas de luz (150 segundos de juego activo), salvo después de hacer guardia. Caminar y esperar también consumen luz; las labores duran segundos, no descuentan horas de golpe. Muévete o desenfunda para interrumpir una labor; descansar junto a la cama acelera el reloj y puede interrumpirse. Los visitantes pueden llegar aunque no hayas trabajado. El hambre reduce progresivamente las fuerzas, la estabilidad del arma y la velocidad. La tortilla cruda sólo devuelve algunas fuerzas y no cuenta como una comida completa. La jarra contiene dos medidas al empezar y admite tres. El pozo, entre los muros al fondo de la milpa, sólo tiene tres medidas para toda la partida. Sembrar y cocinar gastan una cada vez.
 
-En las primeras dos noches puedes ir a la puerta y pulsar E para ayudar, o dejar pasar la noche. La semilla 5 da prioridad a la visita de Tomás y la 2 a la de Jacinta. Según tus preparativos puede que nadie necesite acudir. Dos ayunos impiden correr y dejan un solo punto de salud para la redada.
+En las primeras dos noches puedes ir a la puerta y pulsar E para ayudar, o dejar pasar la noche. La semilla 5 da prioridad a la visita de Tomás y la 2 a la de Jacinta. Según tus preparativos puede que nadie necesite acudir. El ayuno acumulado impide correr cuando la debilidad es grave; una comida cocida ayuda a recuperarse.
 
 ## La tierra que se acaba · dirección de escenario
 
@@ -79,7 +79,7 @@ también la siembra húmeda, la jarra vacía, la visita y el surco seco.
 ## Reconstrucción · siete fases
 
 Cada jornada tiene un encuentro jugable, desde el primer día. E junto a la cama
-inicia el siguiente encuentro o, si ya se resolvió, el amanecer. Las labores consumen horas; caminar y explorar no gastan luz.
+inicia el siguiente encuentro o, si ya se resolvió, el amanecer. El reloj avanza mientras juegas y se detiene en pausa.
 
 - Q saca o guarda el arma. Encañonar a un visitante durante un instante lo vuelve
   hostil, disparar antes del anochecer precipita la confrontación. Dos cartuchos

@@ -20,7 +20,7 @@ async function run() {
  const {world,camera}=app
  let now=performance.now()
  function tick(n=1){while(n-->0)frame(now+=33)}
- function press(code,n){window.onkeydown({code});tick(n);window.onkeyup({code})}
+ function press(code,n){window.onkeydown({code});if(['KeyE','KeyG'].includes(code))for(let i=0;i<160&&(app.state.work||app.state.resting);i++)tick();tick(n);window.onkeyup({code})}
  function bargain(){
  press('KeyW',34)
  for(let i=0;i<350 && app.state.phase==='raid';i++){
@@ -33,6 +33,8 @@ async function run() {
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
  function nightFixture(){cook();app.state.grain++;rest();bargain()}
  window.capture=async step=>{
+ if(step==='labor'){app.pos.set(0,1.58,-3.4);window.onkeydown({code:'KeyE'});tick(12);window.onkeyup({code:'KeyE'});}
+ if(step==='hambre'){app.state.energy=.2;app.state.hunger=1;tick(400);window.onkeydown({code:'Tab',preventDefault(){}});}
  if(step==='arma-enfundada'){rest();tick(185);}
  if(step==='duelo-social'){app.state.kinOutcome='dead';app.state.kinAnswer='lie';app.state.people.hermano.alive=false;nightFixture();rest();tick(120);app.pos.set(-1.4,1.58,-3.1);app.player.yaw=Math.PI/2;app.player.pitch=-.12;tick();}
  if(step==='amenaza-dia'){app.state.light=3;tick(610);}
@@ -157,7 +159,9 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="arma-enfundada"){assert.equal(status.phase,"raid");assert.equal(status.drawn,false);}
+      if(name==="labor"){assert.match(await page.locator("aside").innerText(),/Cortando/);assert.equal(status.field,5);}
+      else if(name==="hambre"){assert.match(await page.locator("#cue").innerText(),/tiemblan/);assert.match(await page.locator("header").innerText(),/Fuerzas/);}
+      else if(name==="arma-enfundada"){assert.equal(status.phase,"raid");assert.equal(status.drawn,false);}
       else if(name==="duelo-social"){assert.equal(status.phase,"day");assert.ok(status.memorial);}
       else if(name==="amenaza-dia"){assert.equal(status.phase,"raid");assert.ok(status.raidDaylight);}
       else if(name==="cama"){assert.match(await page.locator("aside").innerText(),/Acostarse/);}
@@ -253,6 +257,8 @@ async function run() {
     await fresh(1);
     await newScene("barricada");
     await fresh(1);await newScene("reloj");
+    await fresh(1);await newScene("labor");
+    await fresh(1);await newScene("hambre");
     await fresh(1);await newScene("jacinta-duelo");
     await fresh(1);await newScene("puerta-rota");
     await fresh(1);await newScene("comal");
