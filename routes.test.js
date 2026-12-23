@@ -73,6 +73,7 @@ async function raid(seed) {
   Object.assign(g.state,{day:3,meals:2,grain:1,ate:true,field:1});
   g.press("KeyN");
   assert.equal(g.state.phase,"raid");
+  g.press("KeyQ");
   return g;
 }
 function bargain(g){
@@ -589,7 +590,7 @@ test("Los tiros de Tomás se recogen físicamente y sólo una vez",async()=>{
 });
 test("Si matas al hermano la visita de Jacinta ya no es un intercambio",async()=>{
  const g=await session(5);
- g.press("KeyN");g.tick(186);
+ g.press("KeyN");g.press("KeyQ");g.tick(186);
  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
  g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
  g.shoot();g.tick(35);
@@ -647,6 +648,7 @@ test("La fotografía se guarda una sola vez sin alterar el inventario de comida"
 });
 
 function aimedFight(g){
+  if(!g.hand.visible)g.press("KeyQ");
   let rounds=0;
   for(let n=0;n<900 && g.state.phase==="raid" && !g.title();n++){
     g.tick();
@@ -665,6 +667,7 @@ function aimedFight(g){
     // After first target, the second approaches rear; avoid spending on a wall.
     if(rounds>4)break;
   }
+  if(g.hand.visible && g.state.phase==="night")g.press("KeyQ");
 }
 test("Tres jornadas pacíficas: comer dos veces, pagar tres veces, perder la cosecha",async()=>{
   const g=await session(1);
@@ -763,10 +766,10 @@ test("Explorar no precipita una redada ni gasta horas de trabajo",async()=>{
 
 async function jacintaAfterBrother(){
  const g=await session(5);
- g.press("KeyN");g.tick(186);
+ g.press("KeyN");g.press("KeyQ");g.tick(186);
  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
  g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
- g.shoot();g.tick(35);
+ g.shoot();g.tick(35);g.press("KeyQ");
  assert.equal(g.state.kinOutcome,"dead");
  g.pos.set(.32,1.58,.8);g.player.yaw=0;g.tick();
  assert.match(g.querySelector("aside").textContent,/Decir la verdad/);
@@ -834,7 +837,7 @@ test("Apuntar a Jacinta provoca miedo real y no consume munición",async()=>{
  assert.equal(g.state.gifts.length,0);
 });
 test("Perdonar a un hermano herido deja una persona viva que puede dar su versión",async()=>{
- const g=await session(1);g.press("KeyN");g.press("KeyW",34);
+ const g=await session(1);g.press("KeyN");g.press("KeyQ");g.press("KeyW",34);
  for(let n=0;n<250;n++){
   const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
   if(g.querySelector("aside").textContent.includes("Preguntar"))break;
@@ -843,4 +846,13 @@ test("Perdonar a un hermano herido deja una persona viva que puede dar su versi�
  g.press("KeyQ");g.press("KeyH");
  assert.equal(g.state.phase,"night");assert.equal(g.state.kinOutcome,"wounded");
  assert.ok(g.state.people.hermano.alive);
+});
+
+test("El arma permanece enfundada al empezar una redada y R no la saca",async()=>{
+ const g=await session(1);
+ g.press("KeyN");assert.equal(g.state.phase,"raid");assert.equal(g.hand.visible,false);
+ g.press("KeyR");assert.equal(g.gun.rlPhase,"idle");
+ g.shoot();assert.equal(g.gun.loaded,2);
+ g.press("KeyQ");assert.ok(g.hand.visible);
+ g.press("KeyQ");assert.ok(!g.hand.visible);
 });

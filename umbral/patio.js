@@ -379,7 +379,7 @@ export function createGame(window, backend, effects) {
   function beginEncounter() {
     encounterDay = state.day;
     Object.assign(visit,createEncounter());
-    finalDelay=0; contact=false; callUntil=-1; aimThreat=0; drawn=true;
+    finalDelay=0; contact=false; callUntil=-1; aimThreat=0;
     const plan=encounterPlan(state,seed);visit.maxGrace=plan.grace;
     const route=patrol(plan.routeSeed,2);
     for(const [i,a] of actors.entries()){
@@ -668,9 +668,11 @@ export function createGame(window, backend, effects) {
     keys.add(e.code);
     if (e.code === "KeyQ" && isWeaponReady(gun)) {
       drawn=!drawn;focus=false;hand.visible=drawn;ammoUntil=time+2;
-      if(state.phase==="raid") encounterAction("lower");
+      if(state.phase==="raid" && !drawn) encounterAction("lower");
+      fx.layer(drawn?470:680,0,.13,.18);
       return;
     }
+    if ((e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]) && !drawn) return;
     if (state.phase !== "raid" && !(drawn && (e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]))) {
       if(drawn && ["KeyE","KeyH","KeyV","KeyG"].includes(e.code))return;
       return interact(e.code);
@@ -855,7 +857,7 @@ export function createGame(window, backend, effects) {
       return;
     }
     pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;
-    focus=false;drawn=false;time=0;finalDelay=0;
+    focus=false;time=0;finalDelay=0;
     syncScene();
   }
   function threat(dt) {
@@ -1107,6 +1109,7 @@ export function createGame(window, backend, effects) {
       if (state.phase === "raid") {
         notice.textContent="";
         if(drawn)animateGun(dt);
+        else if(!visit.called) notice.textContent="Q · Desenfundar";
         if (canBargain()) notice.textContent = offer(state).split("    ").join("\n")+(visit.questioned?"":"\nH · Preguntar por qué vino");
         else if(!drawn && visit.fired && actors.filter(a=>!a.dead).length===1 && nearbyVisitors().some(a=>a.wounded))notice.textContent="H · Dejarlo ir";
       } else {

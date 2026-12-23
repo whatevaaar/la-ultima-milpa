@@ -37,13 +37,13 @@ async function run() {
  app.pos.set(0,1.58,2.6);app.player.pitch=-.36;tick();
  }
  if(step==='jacinta-duelo'){
- press('KeyN');tick(186);const a=app.actors[0];
+ press('KeyN');press('KeyQ');tick(186);const a=app.actors[0];
  app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);app.player.pitch=Math.atan2(1.16-app.pos.y,Math.hypot(app.pos.x-a.x,app.pos.z-a.z));
  window.onmousedown({button:0});tick(35);app.pos.set(.32,1.58,.8);app.player.yaw=0;app.player.pitch=0;tick();
  }
  if(step==='reloj'){window.onkeydown({code:'Tab',preventDefault(){}});tick()}
  if(step==='primer-encuentro'){
- press('KeyN');tick(185)
+ press('KeyN');press('KeyQ');tick(185)
  }
  if(step==='barricada'){
  app.pos.set(0,1.58,1.2);app.player.yaw=0;press('KeyE');app.pos.set(0,1.58,2.7);tick()
@@ -73,7 +73,7 @@ async function run() {
  }
  if(step==='noche'){
  app.player.yaw=Math.PI/2;press('KeyS',10);app.player.yaw=0
- press('KeyS',43);press('KeyN');tick(150)
+ press('KeyS',43);press('KeyN');press('KeyQ');tick(150)
  }
  if(step==='paso'){tick(14)}
  if(step==='trato'){
