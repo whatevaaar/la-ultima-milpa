@@ -1240,7 +1240,7 @@ export function createGame(window, backend, effects) {
     }
     $("#daylight").textContent=active?daylightHUD(state):"";
     status.hidden = !active || !keys.has("Tab");
-    if(!status.hidden)status.textContent=[state.phase==="day"?"Día "+state.day+" · "+clockLabel(state.light)+" de luz":"Noche "+state.day,"Maíz "+state.grain,"Agua "+state.water,"Siembra "+state.seeds,"Fuerzas "+Math.round(state.energy*100)+"%",state.nourished?"Ya comiste":"Ayunos "+state.hunger].join("\n");
+    if(!status.hidden)status.textContent=[state.phase==="day"?"Día "+state.day+" · "+daylightLabel(state.light)+" · "+clockLabel(state.light)+" de luz":"Noche "+state.day,"Maíz "+state.grain,"Agua "+state.water,"Siembra "+state.seeds,"Fuerzas "+Math.round(state.energy*100)+"%",state.nourished?"Ya comiste":"Ayunos "+state.hunger].join("\n");
     $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
     $("i").hidden = !active || !drawn;
     if (active && drawn) $("i").hidden = !isWeaponReady(gun);
