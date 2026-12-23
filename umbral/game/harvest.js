@@ -1,3 +1,4 @@
+import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
 export const hours = {
   pick: 1,
@@ -21,7 +22,7 @@ export function season(seed = 0) {
     ate: false,
     hunger: 0,
     gifts: [],
-    light: 6,
+    light: DAYLIGHT,
     water: 2,
     well: 3,
     cache: 0,
@@ -96,7 +97,7 @@ export function act(s, a) {
     s.day++;
     s.ate = false;
     s.phase = "day";
-    s.light = 6 - s.fatigue;
+    s.light = startDay(s.fatigue);
     s.fatigue = 0;
     s.reply = "";
     s.night = "";
@@ -123,7 +124,7 @@ export function act(s, a) {
     return true;
   }
   if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
-  s.light -= hours[a];
+  if(!spendDaylight(s,hours[a]))return false;
   if (a === "pick") {
     s.field--;
     s.grain++;
@@ -240,5 +241,5 @@ export function abandonProperty(s) {
   } else s.raidLoss = "empty";
 }
 export function jacintaWarned(s) {
-  return !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water"));
+  return !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water") || (s.seeds>0 && s.water>0));
 }

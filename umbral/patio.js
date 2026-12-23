@@ -1,3 +1,4 @@
+import { daylightLabel } from "./game/clock.js";
 import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
 import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
 import { makeJacinta } from "./jacinta.js";
@@ -446,7 +447,7 @@ export function createGame(window, backend, effects) {
     cue.textContent="";
     status.textContent = [
       day
-        ? "Día " + state.day + " · " + state.light + " h de luz"
+        ? "Día " + state.day + " · " + daylightLabel(state.light) + " · " + state.light + " h de luz"
         : "Noche " + state.day,
       "Maíz " + state.grain,
       "Agua " + state.water,
@@ -537,7 +538,7 @@ export function createGame(window, backend, effects) {
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    cue.textContent=state.phase==="day" && state.light===0 && pos.z>0?"N · Anochecer":"";
+    cue.textContent=state.phase==="day" && state.light===0?(pos.z>0?"N · Anochecer":"Sin luz para labores · vuelve a casa"):"";
   }
   function interact(code) {
     const action =
@@ -1055,11 +1056,6 @@ export function createGame(window, backend, effects) {
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
-      if (state.phase === "day" && time >= 90) {
-        act(state,"sleep");
-        if(state.phase==="lost")finish("El hambre","No te quedan fuerzas.");
-        else syncScene();
-      }
       if (state.phase === "raid") threat(dt);
     }
     lamp.intensity =

@@ -321,3 +321,12 @@ test("La palabra y bajar el arma compran tiempo una sola vez; perdonar exige una
  assert.equal(v.intent,"withdraw");
  assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"");
 });
+
+import { daylightLabel, spendDaylight, startDay } from "./umbral/game/clock.js";
+test("El reloj único sólo gasta luz en compromisos y conserva el saldo si no alcanza",()=>{
+ const s=season();assert.equal(daylightLabel(s.light),"Mañana");
+ assert.ok(spendDaylight(s,2));assert.equal(daylightLabel(s.light),"Mediodía");
+ assert.ok(!spendDaylight(s,5));assert.equal(s.light,4);
+ assert.ok(spendDaylight(s,4));assert.equal(daylightLabel(s.light),"Crepúsculo");
+ assert.equal(startDay(2),4);assert.equal(startDay(10),0);
+});

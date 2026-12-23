@@ -31,6 +31,7 @@ async function run() {
  }
  function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
+ if(step==='reloj'){window.onkeydown({code:'Tab',preventDefault(){}});tick()}
  if(step==='primer-encuentro'){
  press('KeyN');tick(185)
  }
@@ -139,7 +140,10 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="barricada"){
+      if(name==="reloj"){
+        assert.equal(status.phase,"day");
+        assert.match(await page.locator("header").innerText(),/Mañana/);
+      }else if(name==="barricada"){
         assert.ok(status.bar);
         assert.match(await page.locator("aside").innerText(),/Quitar las tablas/);
       }else{
@@ -150,7 +154,7 @@ async function run() {
       assert.deepEqual(failures,[]);
       await page.screenshot({path:"frames/"+name+".png",timeout:90000});
     }
-    if(["barricada","primer-encuentro"].includes(process.env.FRAME)){
+    if(["barricada","primer-encuentro","reloj"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -219,6 +223,7 @@ async function run() {
     await newScene("primer-encuentro");
     await fresh(1);
     await newScene("barricada");
+    await fresh(1);await newScene("reloj");
   } finally {
     await browser.close();
   }

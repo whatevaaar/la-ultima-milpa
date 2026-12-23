@@ -753,3 +753,10 @@ test("Preguntar y guardar el arma cambia la conversación sin gastar maíz ni ca
  g.press("KeyE");assert.equal(g.state.grain,0);assert.equal(g.gun.loaded,2);
  assert.equal(g.title(),"El camino");
 });
+
+test("Explorar no precipita una redada ni gasta horas de trabajo",async()=>{
+ const g=await session(2);g.tick(2800);
+ assert.equal(g.state.phase,"day");assert.equal(g.state.light,6);
+ g.press("KeyW",48);g.press("KeyE");
+ assert.equal(g.state.light,5);
+});
