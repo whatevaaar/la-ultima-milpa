@@ -23,6 +23,7 @@ import {
   act,
   settle,
   abandonProperty,
+  resolveEncounter,
   jacintaWarned,
 } from "./game/harvest.js";
 import * as M from "three/webgpu";
@@ -351,6 +352,18 @@ export function createGame(window, backend, effects) {
   let call = "",
     finalDelay = 0,
     contact = false;
+  let encounterDay = 0;
+  function beginEncounter() {
+    encounterDay = state.day;
+    Object.assign(visit,{called:false,fired:false,quiet:0,grace:0});
+    finalDelay=0; contact=false; callUntil=-1;
+    const route=patrol(seed);
+    for(const [i,a] of actors.entries()){
+      Object.assign(a,route[i],{collapse:0,aim:0,seen:null,watchDoor:false,fallSide:1});
+      a.dead = state.day===1 && i>0;
+      a.absent = a.dead;
+    }
+  }
   function rustle(kind) {
     if (state.phase !== "raid") return;
     const listeners = investigate(actors, boxes, [pos.x, pos.z], kind);
@@ -370,6 +383,7 @@ export function createGame(window, backend, effects) {
   function syncScene() {
     const day = state.phase === "day",
       raid = state.phase === "raid";
+    if (raid && encounterDay !== state.day) beginEncounter();
     sky(day,state.light);
     world.background.set(day ? 0xf4be79 : 0x233455);
     world.fog.color.set(day ? 0xe59962 : 0x243554);
@@ -403,7 +417,7 @@ export function createGame(window, backend, effects) {
     showWell.update(state);
     property.update(state);
     for (const a of actors) {
-      a.body.visible = a.weapon.visible = raid;
+      a.body.visible = a.weapon.visible = raid && !a.absent;
       if (raid) {
         a.body.position.set(a.x, 0, a.z);
         a.body.rotation.y=a.yaw;
@@ -564,7 +578,7 @@ export function createGame(window, backend, effects) {
       player.pitch = -0.065;
       player.yaw = 0;
       time = 0;
-      if (state.phase === "raid") hp = state.hunger >= 2 ? 1 : 2;
+      if (state.phase === "raid" && state.hunger >= 2) hp = Math.min(hp,1);
     }
     syncScene();
   }
@@ -651,14 +665,9 @@ export function createGame(window, backend, effects) {
     if (!active || e.repeat) return;
     keys.add(e.code);
     if (state.phase !== "raid") return interact(e.code);
-    if (e.code === "KeyE" && visit.called && !visit.fired) {
+    if (e.code === "KeyE" && canBargain()) {
       const line = settle(state);
-      if (line) finish("El camino", line);
-      else
-        finish(
-          "La deuda",
-          "Mostraste las manos vacías. Se llevaron el revólver en prenda.",
-        );
+      if (line) endEncounter("trade", "El camino", line);
       return;
     }
     if (e.code === "KeyF") {
@@ -769,12 +778,28 @@ export function createGame(window, backend, effects) {
       }
     }
   }
+  function canBargain(){
+    if(!visit.called || visit.fired || visit.grace<=0 || !isWeaponReady(gun))return false;
+    return actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<3.5 &&
+      lookingAt(a.x,a.z));
+  }
+  function endEncounter(outcome,title,line){
+    if (!resolveEncounter(state,outcome)) return;
+    if(state.phase==="finished"){
+      if(state.meals<2) finish("Sin fuerzas","Sobreviviste a los hombres, pero ya no puedes sostener la casa.");
+      else finish(title,line);
+      return;
+    }
+    pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;
+    focus=false;time=0;finalDelay=0;
+    syncScene();
+  }
   function threat(dt) {
     if (finalDelay > 0) {
       for (const a of actors) pose(a, dt, 0);
       finalDelay -= dt;
       if (finalDelay <= 0)
-        finish(
+        endEncounter("fight",
           "El silencio",
           state.gifts.includes(1)
             ? "Jacinta vino por su hermano. Dejó las tortillas en el suelo."
@@ -894,7 +919,7 @@ export function createGame(window, backend, effects) {
     contact = detected;
     if (hidden && !detected) {
       abandonProperty(state);
-      return finish(
+      return endEncounter("hide",
         "Pasaron de largo",
         visit.fired
           ? "Se fueron llamando a los suyos. Nadie respondió."
@@ -1005,6 +1030,11 @@ export function createGame(window, backend, effects) {
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
+      if (state.phase === "day" && time >= 90) {
+        act(state,"sleep");
+        if(state.phase==="lost")finish("El hambre","No te quedan fuerzas.");
+        else syncScene();
+      }
       if (state.phase === "raid") threat(dt);
     }
     lamp.intensity =
@@ -1020,7 +1050,7 @@ export function createGame(window, backend, effects) {
     if (!ended && active) {
       if (state.phase === "raid") {
         animateGun(dt);
-        if (visit.called && !visit.fired && isWeaponReady(gun))
+        if (canBargain() && (state.grain || state.field || state.seeds || state.gifts.includes(3)))
           notice.textContent = "E · " + offer(state);
       } else {
         jacinta.update(time,dt,pos);

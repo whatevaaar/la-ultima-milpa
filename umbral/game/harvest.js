@@ -31,6 +31,9 @@ export function season(seed = 0) {
     night: "",
     reply: "",
     fatigue: 0,
+    encounters: [],
+    meals: 0,
+    violence: 0,
   };
 }
 export function reason(s, a) {
@@ -93,12 +96,8 @@ export function act(s, a) {
   }
   if (a === "sleep") {
     if (!s.ate) s.hunger++;
-    s.phase = s.hunger === 3 ? "lost" : s.day === 3 ? "raid" : "night";
-    if (s.phase === "night") {
-      const event = (s.day + s.order) % 2 ? "water" : "watch";
-      const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
-      s.night = paid ? "quiet" : event;
-    }
+    s.phase = s.hunger === 3 ? "lost" : "raid";
+    s.raidLoss = null;
     return true;
   }
   if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
@@ -131,9 +130,27 @@ export function act(s, a) {
     s.grain--;
     s.water--;
     s.ate = true;
+    s.meals++;
   }
   return true;
 }
+// All three evenings have a playable confrontation. Only a resolved
+// confrontation allows the next morning, and only the third can end the run.
+export function resolveEncounter(s, outcome) {
+  if (s.phase !== "raid") return false;
+  s.encounters.push(outcome);
+  if (outcome === "fight") s.violence++;
+  if (s.day === 3) {
+    s.phase = "finished";
+    return true;
+  }
+  s.phase = "night";
+  const event = (s.day + s.order) % 2 ? "water" : "watch";
+  const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
+  s.night = paid ? "quiet" : event;
+  return true;
+}
+
 export function record(s) {
   const lines = [];
   if (s.seeds)
@@ -154,6 +171,7 @@ export function record(s) {
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
   if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");
+  else if (s.raidLoss === "grain") lines.push("Se llevaron una mazorca de tus provisiones.");
   else if (s.raidLoss === "empty") lines.push("Revolvieron el patio, pero no encontraron grano en pie.");
   return lines.join(" ");
 }
@@ -184,6 +202,9 @@ export function abandonProperty(s) {
   if (s.field > 0) {
     s.field--;
     s.raidLoss = "field";
+  } else if (s.grain) {
+    s.grain--;
+    s.raidLoss = "grain";
   } else s.raidLoss = "empty";
 }
 export function jacintaWarned(s) {

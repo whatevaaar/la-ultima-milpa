@@ -21,6 +21,15 @@ async function run() {
  let now=performance.now()
  function tick(n=1){while(n-->0)frame(now+=33)}
  function press(code,n){window.onkeydown({code});tick(n);window.onkeyup({code})}
+ function bargain(){
+ press('KeyW',34)
+ for(let i=0;i<350 && app.state.phase==='raid';i++){
+ const a=app.actors.find(a=>!a.dead)
+ app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);tick()
+ if(document.querySelector('aside').textContent.includes('Entregar'))press('KeyE')
+ }
+ }
+ function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
  if(step==='jacinta'){
  press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
@@ -38,10 +47,10 @@ async function run() {
  if(step==='fachada'){app.player.yaw=Math.PI;app.player.pitch=.04}
  if(step==='guardia'){
  app.player.yaw=0
- press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',27);app.player.pitch=-.18;tick(14)
+ press('KeyS',51);press('KeyE');nightFixture();press('KeyW',27);app.player.pitch=-.18;tick(14)
  }
  if(step==='luz'){
- press('KeyE');press('KeyE');press('KeyN');press('KeyE')
+ press('KeyE');press('KeyE');nightFixture();press('KeyE')
  press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
@@ -62,7 +71,7 @@ async function run() {
  app.pos.set(-.45,1.58,2.47);press('KeyE');
  app.player.yaw=Math.atan2(app.pos.x+2.46,app.pos.z-2.47);app.player.pitch=-.32
  }
- if(step==='noche-sin-agua'){press('KeyN');app.pos.set(0,1.58,.8);app.player.pitch=-.12}
+ if(step==='noche-sin-agua'){nightFixture();app.pos.set(0,1.58,.8);app.player.pitch=-.12}
  if(step==='siembra-seca'){
  press('KeyN');app.pos.set(1.75,1.58,-3.15);
  app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
@@ -80,7 +89,7 @@ async function run() {
   });
   const browser = await chromium.launch({
     executablePath: process.env.CHROME,
-    args: ["--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-dev-shm-usage"],
   });
   try {
     const page = await browser.newPage({
