@@ -304,3 +304,20 @@ test("El mismo origen produce distinta presión por la conducta y no por azar op
  assert.equal(encounterPlan({...s,shots:1},1).count,2);
  assert.deepEqual(encounterPlan(s,1),encounterPlan(s,1));
 });
+
+import { createEncounter, intervene, encounterLine } from "./umbral/game/encounter.js";
+test("La palabra y bajar el arma compran tiempo una sola vez; perdonar exige una herida",()=>{
+ const v=createEncounter(9);v.called=true;v.grace=3;
+ const near={near:true,drawn:true,wounded:false,alone:true};
+ assert.equal(intervene(v,"ask",near),"ask");
+ assert.equal(v.grace,6);assert.match(encounterLine(v,1),/hermana/);
+ assert.equal(intervene(v,"ask",near),"");
+ assert.equal(intervene(v,"lower",near),"");
+ assert.equal(intervene(v,"lower",{...near,drawn:false}),"lower");
+ assert.equal(v.grace,10);
+ assert.equal(intervene(v,"mercy",{...near,drawn:false}),"");
+ v.fired=true;
+ assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"mercy");
+ assert.equal(v.intent,"withdraw");
+ assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"");
+});

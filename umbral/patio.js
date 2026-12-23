@@ -1,3 +1,4 @@
+import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
 import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
 import { makeJacinta } from "./jacinta.js";
 import { valley, firmament } from "./valley.js";
@@ -5,7 +6,6 @@ import { makeHands, carryMaize } from "./hands.js";
 import { figure, pose, greet } from "./figure.js";
 import {
   investigate,
-  conversation,
   sees,
   remember,
   chooseCover,
@@ -362,14 +362,14 @@ export function createGame(window, backend, effects) {
     a.glow = new M.PointLight(0xffa65b, 0, 5);
     world.add(a.glow);
   }
-  const visit = { called: false, fired: false, quiet: 0, grace: 0 };
+  const visit = createEncounter();
   let call = "",
     finalDelay = 0,
     contact = false;
   let encounterDay = 0;
   function beginEncounter() {
     encounterDay = state.day;
-    Object.assign(visit,{called:false,fired:false,threatened:false,quiet:0,grace:0});
+    Object.assign(visit,createEncounter());
     finalDelay=0; contact=false; callUntil=-1; aimThreat=0; drawn=true;
     const plan=encounterPlan(state,seed);visit.maxGrace=plan.grace;
     const route=patrol(plan.routeSeed,2);
@@ -652,12 +652,14 @@ export function createGame(window, backend, effects) {
     keys.add(e.code);
     if (e.code === "KeyQ" && isWeaponReady(gun)) {
       drawn=!drawn;focus=false;hand.visible=drawn;ammoUntil=time+2;
+      if(state.phase==="raid") encounterAction("lower");
       return;
     }
     if (state.phase !== "raid" && !(drawn && (e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]))) {
       if(e.code==="KeyE" && drawn)return;
       return interact(e.code);
     }
+    if(e.code==="KeyH"){encounterAction(visit.fired?"mercy":"ask");return;}
     if (["KeyE","KeyG","KeyV"].includes(e.code) && canBargain()) {
       if(e.code==="KeyV"){visit.threatened=true;return;}
       const choice=e.code==="KeyG"?"field":tributeOptions(state).find(c=>c!=="field");
@@ -796,6 +798,12 @@ export function createGame(window, backend, effects) {
         if (sprint) rustle("run");
       }
     }
+  }
+  function nearbyVisitors(){return actors.filter(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<3.5 && lookingAt(a.x,a.z) && passage(boxes,[pos.x,pos.z],[a.x,a.z]));}
+  function encounterAction(action){
+    const live=actors.filter(a=>!a.dead), near=nearbyVisitors();
+    const result=intervene(visit,action,{near:near.length>0,drawn,wounded:near.some(a=>a.wounded),alone:live.length===1});
+    if(result==="mercy"){state.sparedKin=state.day===1;endEncounter("mercy","Se fue vivo","Se sujetó la herida y se perdió por la cuesta.");}
   }
   function canBargain(){
     if(!visit.called || visit.fired || visit.threatened || visit.grace<=0 || focus || !isWeaponReady(gun))return false;
@@ -965,7 +973,7 @@ export function createGame(window, backend, effects) {
       speak(speaker,line);
     }else if(time<3 && jacintaWarned(state))speak("Jacinta",state.day===1?"Viene mi hermano.":"Vi gente por la cuesta.");
     else if(hostile && visit.quiet>10)speak("Camino","Aquí no hay nadie.");
-    else if(!hostile && visit.called)speak("Hombre del patio",visitorSpeech(state));
+    else if(!hostile && visit.called)speak("Hombre del patio",encounterLine(visit,state.day)||visitorSpeech(state));
     else speak();
   }
   function blast(pan, source = flash) {
@@ -1068,7 +1076,8 @@ export function createGame(window, backend, effects) {
       if (state.phase === "raid") {
         notice.textContent="";
         if(drawn)animateGun(dt);
-        if (canBargain()) notice.textContent = offer(state).split("    ").join("\n");
+        if (canBargain()) notice.textContent = offer(state).split("    ").join("\n")+(visit.questioned?"":"\nH · Preguntar por qué vino");
+        else if(!drawn && visit.fired && actors.filter(a=>!a.dead).length===1 && nearbyVisitors().some(a=>a.wounded))notice.textContent="H · Dejarlo ir";
       } else {
         jacinta.update(time,dt,pos);
         if(guest) greet(guest,dt,pos,state.phase==="day" && gave());

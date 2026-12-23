@@ -738,3 +738,18 @@ test("Una ruta mixta puede salvar la casa por la mediación de Luz",async()=>{
  assert.equal(g.state.field,1);
  console.log("PLAYTEST mixed",g.metrics(),g.title());
 });
+
+test("Preguntar y guardar el arma cambia la conversación sin gastar maíz ni cartuchos",async()=>{
+ const g=await raid(1);
+ g.press("KeyW",34);
+ for(let n=0;n<250;n++){
+   const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
+   if(g.querySelector("aside").textContent.includes("Preguntar"))break;
+ }
+ const before=g.visit.grace;
+ g.press("KeyH");assert.ok(g.visit.questioned);assert.ok(g.visit.grace>before);
+ assert.match(g.querySelector("footer").textContent,/pon[e]? la cuenta|mandaron|hermana/i);
+ const grace=g.visit.grace;g.press("KeyQ");assert.ok(g.visit.lowered);assert.ok(g.visit.grace>grace);
+ g.press("KeyE");assert.equal(g.state.grain,0);assert.equal(g.gun.loaded,2);
+ assert.equal(g.title(),"El camino");
+});
