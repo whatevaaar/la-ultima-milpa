@@ -55,3 +55,23 @@ Para revisar la visita con el jarro, abrir con ?seed=2 y pasar la primera noche 
 Los modelos se construyen con secciones y facetas en carving.js. Jacinta, Tomás y Luz tienen su propio cuerpo. Los dos visitantes de la redada comparten las articulaciones de figure.js, con vestuarios y siluetas diferentes. La pose de marcha depende de la distancia recorrida. La jerarquía visible de cada personaje también se usa para detectar los impactos.
 
 La mano de trabajo sostiene una mazorca mientras quede grano durante el día. En la redada, hands.js separa el agarre y el índice de la mano que mueve el cartucho. La lógica de munición sigue en game/reload.js. Revisar las capturas ofrenda, entrega, guardia, luz, noche, paso y tambor al tocar las poses. Los recorridos de routes.test.js verifican el movimiento, la interrupción de la recarga y la pérdida de contacto visual.
+
+## Entrega C · Lo que queda
+
+La casa y el terreno cuentan el estado de la partida sin añadir indicadores:
+la jarra muestra el agua real, el plato conserva restos de la comida, la cama
+oculta una reserva envuelta y los cartuchos de Tomás aparecen sobre el baúl.
+La tierra recién sembrada se oscurece por la humedad y se seca al día siguiente;
+las semillas no producen otra cosecha en los tres días.
+
+Jacinta avisa por haber recibido maíz o agua. Si el jugador abandona la
+propiedad durante la redada o permanece oculto hasta que se marchen, los
+visitantes toman como máximo una mazorca expuesta; la reserva, el grano
+transportado y las semillas no se eliminan automáticamente. El desenlace deja
+constancia de esa pérdida: sobrevivir no equivale a salvar la cosecha.
+
+Las regresiones comparan dos decisiones con semilla 2: sembrar y comer
+consume el agua y provoca una visita de Jacinta que no se puede atender;
+compartir y comer deja agua y una noche silenciosa. En semilla 5, huir
+conserva la vida pero modifica el terreno. El controlador visual captura
+también la siembra húmeda, la jarra vacía, la visita y el surco seco.

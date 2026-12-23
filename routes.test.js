@@ -255,12 +255,14 @@ test("La cama conserva una mazorca que se puede recuperar sin duplicarla", async
   g.press("KeyA", 5);
   g.press("KeyE");
   assert.equal(g.state.cache, 1);
+  assert.ok(g.world.getObjectByName("Reserva envuelta").visible);
   assert.equal(g.state.grain, 0);
   g.press("KeyN");
   g.press("KeyE");
   g.press("KeyA", 5);
   g.press("KeyE");
   assert.equal(g.state.cache, 0);
+  assert.ok(!g.world.getObjectByName("Reserva envuelta").visible);
   assert.equal(g.state.grain, 1);
 });
 test("El segundo visitante activa las latas una sola vez mientras te ocultas", async () => {
@@ -423,13 +425,14 @@ test("Tomás y Luz reciben la mazorca en sus manos y se retiran antes de la reda
     g.player.yaw=Math.PI/2;
     g.press("KeyE",26);
     assert.ok(gift.visible);
+    assert.ok(g.world.getObjectByName("Cartuchos de Tomás").visible);
     assert.equal(gift.parent.name,"Codo");
     g.player.yaw=0;
     g.press("KeyS",49);
   }
   g.press("KeyN");
   assert.equal(g.state.phase,"raid");
-  for(const name of ["Tomas","Luz","Jacinta","Mano de trabajo"])
+  for(const name of ["Tomas","Luz","Jacinta","Mano de trabajo","Cartuchos de Tomás"])
     assert.equal(g.world.getObjectByName(name).visible,false);
   assert.ok(g.actors.every(a=>a.body.visible && a.weapon.visible));
 });
@@ -448,4 +451,50 @@ test("La mano de trabajo se retira al entregar la última mazorca",async()=>{
   g.press("KeyE",14);
   assert.ok(!palm.visible);
   assert.ok(g.world.getObjectByName("Mazorca recibida").visible);
+});
+
+test("Misma semilla: la siembra deja huella húmeda y Jacinta recuerda el maíz", async () => {
+  const garden = await session(2), favor = await session(2);
+  for (const g of [garden, favor]) {
+    g.press("KeyW", 49);
+    g.press("KeyE");
+    g.press("KeyE");
+  }
+  garden.press("KeyD", 19);
+  garden.press("KeyE");
+  assert.ok(garden.plots[0].visible);
+  assert.ok(garden.plots[0].getObjectByName("Tierra húmeda").visible);
+  assert.ok(!garden.plots[0].getObjectByName("Tierra seca").visible);
+  garden.press("KeyA", 19);
+  favor.player.yaw = Math.PI / 2;
+  favor.press("KeyE");
+  favor.player.yaw = 0;
+  for (const g of [garden, favor]) {
+    g.press("KeyS", 38);
+    g.press("KeyE");
+    assert.ok(g.state.ate);
+    assert.ok(g.world.getObjectByName("Restos de tortilla").visible);
+    g.press("KeyN");
+  }
+  assert.equal(garden.state.night, "water");
+  assert.equal(favor.state.night, "quiet");
+  assert.ok(!garden.world.getObjectByName("Agua de la casa").visible);
+  assert.ok(favor.world.getObjectByName("Agua de la casa").visible);
+  assert.ok(garden.world.getObjectByName("Jacinta").visible);
+  assert.ok(!favor.world.getObjectByName("Jacinta").visible);
+  garden.press("KeyN");
+  favor.press("KeyN");
+  assert.ok(garden.plots[0].getObjectByName("Tierra seca").visible);
+  assert.ok(!garden.plots[0].getObjectByName("Tierra húmeda").visible);
+  assert.ok(!favor.plots[0].visible);
+});
+test("La retirada del mismo encuentro deja visible el costo en la milpa", async () => {
+  const g = await raid(5);
+  const field = g.state.field;
+  g.press("KeyD", 17);
+  g.press("KeyS", 28);
+  assert.equal(g.title(), "Por la acequia");
+  assert.equal(g.state.field, field - 1);
+  assert.equal(g.ears.filter(e => e.visible).length, field - 1);
+  assert.match(g.querySelector("p:last-of-type").textContent, /faltaba otra mazorca/);
 });

@@ -12,6 +12,7 @@ import {
   path,
 } from "./game/search.js";
 import { buildWell } from "./well.js";
+import { buildProperty } from "./property.js";
 import {
   hours,
   reason,
@@ -21,6 +22,8 @@ import {
   neighbors,
   act,
   settle,
+  abandonProperty,
+  jacintaWarned,
 } from "./game/harvest.js";
 import * as M from "three/webgpu";
 import { materialFactory } from "./print.js";
@@ -135,9 +138,9 @@ export function createGame(window, backend, effects) {
     );
   for (const y of [0.36, 2.2]) wall(wood, -1.15, y, 1.12, 0.08, 0.14, 1.85);
   wall(wood, -1.88, 0.46, 2.47, 1.84, 0.92, 0.83);
-  const meal = shape(
+  const plate = shape(
     world,
-    0xffd584,
+    0x87482e,
     -1.15,
     0.95,
     2.47,
@@ -146,6 +149,9 @@ export function createGame(window, backend, effects) {
     0.18,
     tube,
   );
+  // Low clay rim: reads as an empty vessel under both daylight and the quinqué.
+  shape(world, 0x9a5839, -1.15, .963, 2.47, .168, .168, .168,
+    new M.TorusGeometry(1, .09, 5, 12)).rotation.x = Math.PI / 2;
   const lamp = new M.PointLight(0xff963e, 12, 7);
   lamp.position.set(-1.57, 1.29, 2.28);
   world.add(lamp);
@@ -220,8 +226,7 @@ export function createGame(window, backend, effects) {
   for (const x of [-1.68, -1.46])
     shape(world, iron, x, 1.22, 2.28, 0.016, 0.48, 0.02);
   shape(world, iron, -1.57, 0.99, 2.28, 0.12, 0.14, 0.12, tube);
-  const ears = [],
-    plots = [];
+  const ears = [];
   // Broken stalks never yield grain. Only the five amber ears can be picked.
   const stalks = new M.InstancedMesh(cube, materials.get(adobe), 105);
   const stem = new M.Object3D();
@@ -240,19 +245,6 @@ export function createGame(window, backend, effects) {
   }
   for (let j = 0; j < 5; j++) {
     ears.push(corn(world, shape, group, j));
-    plots.push(
-      shape(
-        world,
-        0x40251b,
-        2.3 + j * 0.41,
-        0.055,
-        -2.42,
-        0.18,
-        0.12,
-        0.27,
-        tube,
-      ),
-    );
   }
   // Empty irrigation channel and weathered fence
   for (let i = -5; i <= 5; i++) {
@@ -297,6 +289,8 @@ export function createGame(window, backend, effects) {
   interior({ world, shape, tube, wood, iron, hand, drum });
   dryLand({ world, shape, wood });
   const showWell = buildWell({ world, shape, wall, tube, wood, iron });
+  const property = buildProperty({ world, group, shape, tube, wood, iron, gold });
+  const plots = property.plots;
   const jacinta = makeJacinta(world);
   const carry = carryMaize(camera);
   const actors = patrol(seed);
@@ -313,7 +307,7 @@ export function createGame(window, backend, effects) {
     M,
     world,
     cube,
-    new Set([...ears, ...plots, ...showWell.cans, meal, flame, moon]),
+    new Set([...ears, ...plots, ...showWell.cans, plate, flame, moon]),
   );
   world.traverse((o) => {
     if (!o.isMesh || o === moon || o === flame) return;
@@ -407,6 +401,7 @@ export function createGame(window, backend, effects) {
       }
     }
     showWell.update(state);
+    property.update(state);
     for (const a of actors) {
       a.body.visible = a.weapon.visible = raid;
       if (raid) {
@@ -415,8 +410,6 @@ export function createGame(window, backend, effects) {
       }
     }
     ears.forEach((ear, i) => (ear.visible = i < state.field));
-    plots.forEach((plot, i) => (plot.visible = i < state.seeds));
-    meal.visible = state.ate;
     statusUntil = time + 3;
     status.textContent = [
       day
@@ -607,6 +600,8 @@ export function createGame(window, backend, effects) {
     $("p").textContent = line;
     $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
     $("p:last-of-type").textContent = record(state);
+    ears.forEach((ear, i) => (ear.visible = i < state.field));
+    property.update(state);
     button.textContent = "VOLVER AL PRIMER DÍA";
     voice.textContent = "";
     notice.textContent = "";
@@ -787,18 +782,20 @@ export function createGame(window, backend, effects) {
         );
       return;
     }
-    if (pos.z > 7.4)
+    if (pos.z > 7.4) {
+      abandonProperty(state);
       return finish(
         "Por la acequia",
         visit.fired
           ? "Dejaste la casa entre los disparos."
           : "Te fuiste sin encender otra luz. La casa quedó sola.",
       );
+    }
     const { hostile, hidden } = conversation(
       visit,
       actors,
       dt,
-      state.gifts.includes(1) || state.answered.includes("water"),
+      jacintaWarned(state),
       contact,
     );
     let detected = false;
@@ -895,13 +892,15 @@ export function createGame(window, backend, effects) {
       pose(a, dt, Math.hypot(a.x - before[0], a.z - before[1]));
     }
     contact = detected;
-    if (hidden && !detected)
+    if (hidden && !detected) {
+      abandonProperty(state);
       return finish(
         "Pasaron de largo",
         visit.fired
           ? "Se fueron llamando a los suyos. Nadie respondió."
           : "El último paso se perdió en la acequia. No te encontraron.",
       );
+    }
     voice.textContent =
       alarmUntil > time
         ? "Latas en la puerta trasera"
@@ -910,16 +909,18 @@ export function createGame(window, backend, effects) {
             ? "VOZ · Detrás de la casa — ¡Al suelo!"
             : "VOZ · En el patio — ¡Quieto!"
           : time < callUntil ? call
-          : time < 3 && state.gifts.includes(1)
+          : time < 3 && jacintaWarned(state)
             ? actors.length > 1
-              ? "JACINTA — Son dos. Uno va por detrás."
+              ? "JACINTA — Vi dos sombras en la cuesta."
               : "JACINTA — Viene solo. Es mi hermano."
             : hostile
               ? visit.quiet > 10
                 ? "VOZ · Camino — Aquí ya no queda nadie."
                 : "La acequia queda detrás de la casa."
               : visit.called
-                ? "HOMBRE DEL PATIO — Deme maíz y me voy."
+                ? state.field
+                  ? "HOMBRE DEL PATIO — Deme maíz o corto el que queda afuera."
+                  : "HOMBRE DEL PATIO — Deme maíz y me voy."
                 : "";
   }
   function blast(pan, source = flash) {

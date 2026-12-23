@@ -15,6 +15,8 @@ export function season(seed = 0) {
     field: 5,
     grain: 0,
     seeds: 0,
+    planted: [],
+    raidLoss: null,
     ate: false,
     hunger: 0,
     gifts: [],
@@ -123,6 +125,7 @@ export function act(s, a) {
     s.grain--;
     s.water--;
     s.seeds++;
+    s.planted.push(s.day);
   }
   if (a === "eat") {
     s.grain--;
@@ -136,8 +139,8 @@ export function record(s) {
   if (s.seeds)
     lines.push(
       s.seeds === 1
-        ? "Quedó una semilla en tierra húmeda."
-        : "Quedaron " + s.seeds + " semillas en tierra húmeda.",
+        ? "Quedó una semilla bajo la tierra."
+        : "Quedaron " + s.seeds + " semillas bajo la tierra.",
     );
   else lines.push("El surco quedó vacío.");
   if (s.cache) lines.push("Bajo la cama quedó maíz para mañana.");
@@ -150,6 +153,8 @@ export function record(s) {
   if (s.ignored.includes("water"))
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");
+  else if (s.raidLoss === "empty") lines.push("Revolvieron el patio, pero no encontraron grano en pie.");
   return lines.join(" ");
 }
 export function settle(s) {
@@ -166,7 +171,21 @@ export function settle(s) {
   }
   if (s.seeds) {
     s.seeds--;
+    s.planted.pop();
     return "Desenterró la semilla con la punta de la bota.";
   }
   return "";
+}
+
+// A family can retreat safely without keeping everything it leaves outside.
+// Resolve exactly once, even if several ending conditions are reached together.
+export function abandonProperty(s) {
+  if (s.phase !== "raid" || s.raidLoss !== null) return;
+  if (s.field > 0) {
+    s.field--;
+    s.raidLoss = "field";
+  } else s.raidLoss = "empty";
+}
+export function jacintaWarned(s) {
+  return s.gifts.includes(1) || s.answered.includes("water");
 }
