@@ -62,7 +62,7 @@ La casa y el terreno cuentan el estado de la partida sin añadir indicadores:
 la jarra muestra el agua real, el plato conserva restos de la comida, la cama
 oculta una reserva envuelta y los cartuchos de Tomás aparecen sobre el baúl.
 La tierra recién sembrada se oscurece por la humedad y se seca al día siguiente;
-las semillas no producen otra cosecha en los tres días.
+las semillas no producen otra cosecha en los tres días iniciales. Si sobreviviste y sembraste, dos capítulos breves muestran los brotes a las dos semanas y la cosecha a los tres meses: cada brote regado produce dos mazorcas, el que no recibe agua se marchita. El pozo recibe hasta dos medidas de lluvia. Los intervalos no simulan todas las comidas ni redadas; representan momentos agrícolas separados.
 
 Jacinta avisa por haber recibido maíz o agua. Si el jugador abandona la
 propiedad durante la redada o permanece oculto hasta que se marchen, los

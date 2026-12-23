@@ -2,7 +2,7 @@
 // never advance it. "Light" is remaining daylight in fractional game hours.
 export const DAYLIGHT=6;
 export const DAY_SECONDS=150;
-export const WORK_SECONDS=Object.freeze({pick:1.5,eat:0,give:.6,plant:3,draw:3,hide:1.5,alarm:3,bar:3,repair:4});
+export const WORK_SECONDS=Object.freeze({pick:1.5,eat:0,give:.6,plant:3,waterCrop:2,harvestCrop:2,draw:3,hide:1.5,alarm:3,bar:3,repair:4});
 export function startDay(fatigue){return Math.max(0,DAYLIGHT-fatigue);}
 export function advanceClock(state,dt,resting=false){
   if(state.phase!=="day" && !(state.phase==="raid"&&state.raidDaylight))return 0;
