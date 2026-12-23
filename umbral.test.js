@@ -38,7 +38,13 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
     assert.notEqual(advanceAttackCue(c, 0.8, visible, 1), "fire");
   assert.equal(advanceAttackCue(c, 0.3, true, 1), "fire");
 });
-import { season, act, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
+import { season, act as rawAct, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
+import { stepTortilla, advanceTortilla } from "./umbral/game/tortilla.js";
+function act(s,a){
+ const ok=rawAct(s,a);
+ if(ok&&a==="eat"){for(let i=0;i<3;i++)stepTortilla(s);advanceTortilla(s,2);stepTortilla(s);advanceTortilla(s,2);stepTortilla(s);}
+ return ok;
+}
 test("Cinco mazorcas y tres encuentros con una reserva que no se duplica", () => {
   const s = season();
   for (let i = 0; i < 3; i++) assert.ok(act(s, "pick"));
@@ -392,4 +398,40 @@ test("Atacar a una civil cierra favores posteriores; una mazorca no compra el pe
  assert.ok(!act(s,"give"));assert.equal(s.grain,2);
  s.day=3;s.gifts.push(3);s.phase="raid";
  assert.ok(!tributeOptions(s).includes("luz"));
+});
+
+test("La masa se paga una vez; cocinar ambos lados, retirar cruda o quemar cambia el resultado",()=>{
+ for(const [wait,result] of [[2,"cooked"],[.2,"raw"],[5,"burnt"]]){
+  const s=season();rawAct(s,"pick");assert.ok(rawAct(s,"eat"));assert.equal(s.grain,0);assert.equal(s.water,1);assert.equal(s.light,3);assert.equal(rawAct(s,"eat"),false);
+  for(let i=0;i<3;i++)stepTortilla(s);
+  advanceTortilla(s,wait);
+  if(s.cooking){stepTortilla(s);advanceTortilla(s,wait);stepTortilla(s);}
+  assert.equal(s.tortillas[0].result,result);assert.equal(s.meals,result==="burnt"?0:1);
+  assert.equal(s.cooking,null);assert.equal(s.grain,0);
+ }
+});
+import { pressureTick } from "./umbral/game/pressure.js";
+import { beginDayEncounter } from "./umbral/game/harvest.js";
+test("Un encuentro diurno no consume el descanso ni duplica la redada del mismo día",()=>{
+ const s=season(1);s.light=3;s.grain=1;
+ assert.equal(pressureTick(s,9,1,false),"");
+ assert.equal(pressureTick(s,1,1,false),"warning");
+ assert.equal(pressureTick(s,.1,1,true),"arrive");
+ assert.ok(beginDayEncounter(s));assert.ok(s.raidDaylight);
+ assert.equal(s.hunger,0);assert.ok(resolveEncounter(s,"trade"));
+ assert.equal(s.phase,"day");assert.equal(s.light,3);
+ assert.equal(pressureTick(s,99,1,true),"");
+ assert.ok(act(s,"sleep"));assert.equal(s.phase,"night");assert.equal(s.encounters.length,1);
+ assert.ok(act(s,"wake"));assert.equal(s.day,2);assert.equal(s.pressure.warned,false);
+});
+import { shareTestimony } from "./umbral/game/characters.js";
+test("Las rutinas dependen de la jornada y del duelo; el trayecto respeta obstáculos",()=>{
+ const s=season(1),j=s.people.jacinta;
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{grieving:true,talked:false}),[-3.65,-2.5]);
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{time:12,gifted:true}),[-4.6,-3.4]);
+ assert.deepEqual(routineGoal(j,2,[-2.8,-2.5],{time:12,light:2}),[-1.6,-5.6]);
+ const pos={x:0,z:0};advanceRoutine(pos,[2,0],1,()=>false);assert.equal(pos.x,0);
+ s.kinOutcome="dead";s.kinAnswer="lie";s.day=2;
+ assert.ok(shareTestimony(s));assert.equal(j.belief,"dead");
+ assert.equal(shareTestimony(s),false);
 });

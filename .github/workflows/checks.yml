@@ -25,6 +25,7 @@ jobs:
           curl --retry 5 --retry-connrefused -fsS http://127.0.0.1:5173/ >/dev/null
           CHROME="$(command -v google-chrome)" node browser.cjs
       - run: CHROME="$(command -v google-chrome)" node visual.cjs
+        if: success() || failure()
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -71,9 +71,32 @@ async function session(seed = 1) {
 async function raid(seed) {
   const g=await session(seed);
   Object.assign(g.state,{day:3,meals:2,grain:1,ate:true,field:1});
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.phase,"raid");
+  g.press("KeyQ");
   return g;
+}
+function rest(g){
+ if(g.state.phase==="raid"){g.press("KeyN");return;}
+ if(g.hand.visible)g.press("KeyQ");
+ g.pos.set(-.75,1.58,4.12);g.player.yaw=0;g.player.pitch=-.065;
+ g.press("KeyE");
+}
+function walkRest(g){
+ if(g.hand.visible)g.press("KeyQ");
+ g.player.yaw=0;
+ const z=4.12-g.pos.z;
+ if(Math.abs(z)>.12)g.press(z>0?"KeyS":"KeyW",Math.round(Math.abs(z)/.15));
+ const x=-.75-g.pos.x;
+ if(Math.abs(x)>.12)g.press(x>0?"KeyD":"KeyA",Math.round(Math.abs(x)/.15));
+ g.press("KeyE");
+}
+function completeTortilla(g){
+  if(!g.state.cooking)return;
+  for(let i=0;i<3;i++)g.press("KeyE");
+  g.tick(60);g.press("KeyE");g.tick(60);g.press("KeyE");
+  // Tests continue the previously selected route; cooking changes the view.
+  g.player.yaw=0;g.player.pitch=-.065;
 }
 function bargain(g){
   g.press("KeyW",34);
@@ -86,10 +109,11 @@ function bargain(g){
   }
 }
 function nightlyFixture(g){
+  completeTortilla(g);
   // Resolve a real encounter by paying one ear added only to the fixture.
   // The test is about the next scene, not the resource economy.
   g.state.grain++;
-  g.press("KeyN");
+  rest(g);
   bargain(g);
   assert.equal(g.state.phase,"night");
   assert.equal(g.state.grain>=0,true);
@@ -184,10 +208,10 @@ test("La escala y las prendas cambian entre visitantes sin duplicar el arma", as
   assert.equal(g.actors[0].body.visible, false);
   assert.equal(g.actors[0].weapon.visible, false);
   nightlyFixture(g);
-  g.press("KeyE");
+  rest(g);
   assert.ok(tomas.visible && !luz.visible);
   nightlyFixture(g);
-  g.press("KeyE");
+  rest(g);
   assert.ok(luz.visible && !tomas.visible);
   assert.equal(jacinta.visible, false);
   assert.equal(g.actors[0].body.visible, false);
@@ -227,7 +251,7 @@ test("Guardia con Tomás instala las latas a cambio de dos horas del segundo dí
   assert.match(g.querySelector("aside").textContent, /guardia/);
   g.press("KeyE");
   assert.ok(g.state.alarm);
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.day, 2);
   assert.equal(g.state.light, 4);
 });
@@ -245,7 +269,7 @@ test("Jacinta puede llevarse agua o irse con el jarro vacío", async () => {
     if (answer) g.press("KeyE");
     assert.equal(water.visible, answer);
     assert.ok(g.world.getObjectByName("Jacinta").visible);
-    g.press("KeyN");
+    rest(g);
     assert.equal(g.state.day, 2);
     assert.equal(g.state.water, answer ? 1 : 2);
     assert.deepEqual(answer ? g.state.answered : g.state.ignored, ["water"]);
@@ -257,14 +281,14 @@ test("La cama conserva una mazorca que se puede recuperar sin duplicarla", async
   g.press("KeyE");
   g.press("KeyS", 48);
   g.press("KeyA", 5);
-  g.press("KeyE");
+  g.press("KeyG");
   assert.equal(g.state.cache, 1);
   assert.ok(g.world.getObjectByName("Reserva envuelta").visible);
   assert.equal(g.state.grain, 0);
   nightlyFixture(g);
-  g.press("KeyE");
+  rest(g);
   g.press("KeyA", 5);
-  g.press("KeyE");
+  g.press("KeyG");
   assert.equal(g.state.cache, 0);
   assert.ok(!g.world.getObjectByName("Reserva envuelta").visible);
   assert.equal(g.state.grain, 1);
@@ -274,16 +298,16 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   g.press("KeyW", 48);
   g.press("KeyE");
   g.press("KeyS", 37);
-  g.press("KeyE");
+  g.press("KeyE");completeTortilla(g);
   nightlyFixture(g);
   g.press("KeyW", 23);
   g.press("KeyE");
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.alarm, true);
   nightlyFixture(g);
-  g.press("KeyE");
+  rest(g);
   g.state.ate=true; // isolate the alarm from hunger-induced movement penalties
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.phase, "raid");
   g.press("KeyF");
   g.press("KeyW", 5);
@@ -422,7 +446,7 @@ test("Tomás y Luz reciben la mazorca en sus manos y se retiran antes de la reda
   g.press("KeyE");
   for(const name of ["Tomas","Luz"]){
     nightlyFixture(g);
-    g.press("KeyE");
+    rest(g);
     const body=g.world.getObjectByName(name);
     const gift=body.getObjectByName("Maíz");
     assert.ok(body.visible && !gift.visible);
@@ -435,7 +459,7 @@ test("Tomás y Luz reciben la mazorca en sus manos y se retiran antes de la reda
     g.player.yaw=0;
     g.press("KeyS",49);
   }
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.phase,"raid");
   for(const name of ["Tomas","Luz","Jacinta","Mano de trabajo","Cartuchos de Tomás"])
     assert.equal(g.world.getObjectByName(name).visible,false);
@@ -476,7 +500,7 @@ test("Misma semilla: la siembra deja huella húmeda y Jacinta recuerda el maíz"
   favor.player.yaw = 0;
   for (const g of [garden, favor]) {
     g.press("KeyS", 38);
-    g.press("KeyE");
+    g.press("KeyE");completeTortilla(g);
     assert.ok(g.state.ate);
     assert.ok(g.world.getObjectByName("Restos de tortilla").visible);
     nightlyFixture(g);
@@ -487,8 +511,8 @@ test("Misma semilla: la siembra deja huella húmeda y Jacinta recuerda el maíz"
   assert.ok(favor.world.getObjectByName("Agua de la casa").visible);
   assert.ok(garden.world.getObjectByName("Jacinta").visible);
   assert.ok(!favor.world.getObjectByName("Jacinta").visible);
-  garden.press("KeyN");
-  favor.press("KeyN");
+  rest(garden);
+  rest(favor);
   assert.ok(garden.plots[0].getObjectByName("Tierra seca").visible);
   assert.ok(!garden.plots[0].getObjectByName("Tierra húmeda").visible);
   assert.ok(!favor.plots[0].visible);
@@ -508,15 +532,15 @@ test("Una partida real de tres días no termina pagando el primer encuentro",asy
   const g=await session(5);
   g.press("KeyW",47);
   for(let i=0;i<3;i++)g.press("KeyE");
-  g.press("KeyS",36);g.press("KeyE");g.press("KeyN");
+  g.press("KeyS",36);g.press("KeyE");completeTortilla(g);rest(g);
   assert.equal(g.state.phase,"raid");
   assert.equal(g.actors.filter(a=>!a.dead).length,1);
-  g.press("KeyN");g.press("KeyE");
+  rest(g);g.press("KeyE");
   assert.equal(g.state.day,1);
   bargain(g);
   assert.equal(g.state.phase,"night");
   assert.equal(g.state.grain,1);
-  g.press("KeyN");
+  rest(g);
   assert.equal(g.state.day,2);
   assert.equal(g.title(),"");
 });
@@ -528,6 +552,7 @@ test("El revólver se puede sacar desde el primer minuto; disparar precipita un 
  g.press("KeyQ");assert.ok(g.hand.visible);
  g.player.yaw=Math.PI/2;g.shoot();
  assert.equal(g.state.phase,"raid");
+ assert.equal(g.state.raidDaylight,true);assert.equal(g.state.hunger,0);
  assert.equal(g.gun.loaded,1);
  assert.equal(g.visit.fired,true);
  assert.equal(g.marks.length,1);
@@ -572,7 +597,7 @@ test("Mentir con maíz en la mano cambia lo que exige el hermano de Jacinta",asy
  g.press("KeyV");
  assert.deepEqual(g.state.lies,[1]);
  assert.match(g.querySelector("footer").textContent,/Te vi cortar/);
- g.player.yaw=0;g.press("KeyS",49);g.press("KeyN");
+ g.player.yaw=0;g.press("KeyS",49);rest(g);
  g.tick(185);
  assert.match(g.querySelector("footer").textContent,/Dame dos/);
 });
@@ -589,7 +614,7 @@ test("Los tiros de Tomás se recogen físicamente y sólo una vez",async()=>{
 });
 test("Si matas al hermano la visita de Jacinta ya no es un intercambio",async()=>{
  const g=await session(5);
- g.press("KeyN");g.tick(186);
+ rest(g);g.press("KeyQ");g.tick(186);
  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
  g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
  g.shoot();g.tick(35);
@@ -629,7 +654,7 @@ test("Atrancar la puerta cuesta luz, bloquea el paso y las tablas se rompen",asy
   assert.ok(g.barricade.visible);
   g.press("KeyW",20);
   assert.ok(g.pos.z>.2);
-  g.press("KeyN");
+  rest(g);
   for(let n=0;n<330 && g.state.barricade;n++)g.tick();
   assert.ok(g.state.barricadeBroken);
   assert.ok(!g.barricade.visible);
@@ -647,6 +672,7 @@ test("La fotografía se guarda una sola vez sin alterar el inventario de comida"
 });
 
 function aimedFight(g){
+  if(!g.hand.visible)g.press("KeyQ");
   let rounds=0;
   for(let n=0;n<900 && g.state.phase==="raid" && !g.title();n++){
     g.tick();
@@ -665,17 +691,18 @@ function aimedFight(g){
     // After first target, the second approaches rear; avoid spending on a wall.
     if(rounds>4)break;
   }
+  if(g.hand.visible && g.state.phase==="night")g.press("KeyQ");
 }
 test("Tres jornadas pacíficas: comer dos veces, pagar tres veces, perder la cosecha",async()=>{
   const g=await session(1);
   g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
-  g.press("KeyS",37);g.press("KeyE");
+  g.press("KeyS",37);g.press("KeyE");completeTortilla(g);
   for(let day=1;day<=3;day++){
-    g.press("KeyN");bargain(g);
+    walkRest(g);bargain(g);
     if(day===3)break;
     assert.equal(g.state.phase,"night");
-    g.press("KeyN");
-    if(day===1){g.press("KeyW",10);g.press("KeyE");}
+    walkRest(g);
+    if(day===1){g.press("KeyW",10);g.press("KeyE");completeTortilla(g);}
   }
   assert.deepEqual(g.state.encounters,["trade","trade","trade"]);
   assert.equal(g.state.meals,2);
@@ -688,13 +715,13 @@ test("Mismo mundo: matar al primer visitante cambia el segundo encuentro",async(
  const peaceful=await session(1),violent=await session(1);
  for(const g of [peaceful,violent]){
    g.press("KeyW",48);for(let i=0;i<3;i++)g.press("KeyE");
-   g.press("KeyS",37);g.press("KeyE");g.press("KeyN");
+   g.press("KeyS",37);g.press("KeyE");completeTortilla(g);walkRest(g);
  }
  bargain(peaceful);
  aimedFight(violent);
  assert.equal(violent.state.phase,"night");
  assert.ok(violent.state.killedKin);
- for(const g of [peaceful,violent]){g.press("KeyN");g.press("KeyN");}
+ for(const g of [peaceful,violent]){walkRest(g);walkRest(g);}
  assert.equal(peaceful.actors.filter(a=>!a.dead).length,1);
  assert.equal(violent.actors.filter(a=>!a.dead).length,2);
  assert.equal(violent.actors[0].body.name,"Cobrador");
@@ -705,14 +732,14 @@ test("Mismo mundo: matar al primer visitante cambia el segundo encuentro",async(
 test("Una ruta sin disparos conserva la semilla de mañana ocultando una reserva",async()=>{
  const g=await session(1);
  g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
- g.press("KeyN");
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);walkRest(g);bargain(g);
+ walkRest(g);
  g.press("KeyW",48);g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
- g.press("KeyN");
- g.press("KeyA",5);g.press("KeyE"); // bed
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);walkRest(g);bargain(g);
+ walkRest(g);
+ g.press("KeyA",5);g.press("KeyG"); // bed
  assert.equal(g.state.cache,1);
- g.press("KeyN");g.press("KeyF");g.press("KeyW",5);g.press("KeyA",20);
+ walkRest(g);g.press("KeyF");g.press("KeyW",5);g.press("KeyA",20);
  g.press("ControlLeft",1300);
  assert.equal(g.title(),"Pasaron de largo");
  assert.equal(g.state.shots,0);
@@ -723,15 +750,15 @@ test("Una ruta sin disparos conserva la semilla de mañana ocultando una reserva
 test("Una ruta mixta puede salvar la casa por la mediación de Luz",async()=>{
  const g=await session(1);
  g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");aimedFight(g);
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);walkRest(g);aimedFight(g);
  assert.equal(g.state.phase,"night");
- g.press("KeyN");g.press("KeyW",10);g.press("KeyE");
- g.press("KeyN");bargain(g);
+ walkRest(g);g.press("KeyW",10);g.press("KeyE");completeTortilla(g);
+ walkRest(g);bargain(g);
  assert.equal(g.state.phase,"night");
- g.press("KeyN");
+ walkRest(g);
  g.press("KeyW",49);g.player.yaw=Math.PI/2;g.press("KeyE");
  assert.ok(g.state.gifts.includes(3));
- g.player.yaw=0;g.press("KeyS",49);g.press("KeyN");bargain(g);
+ g.player.yaw=0;g.press("KeyS",49);walkRest(g);bargain(g);
  assert.equal(g.title(),"El camino");
  assert.deepEqual(g.state.encounters,["fight","trade","trade"]);
  assert.equal(g.state.shots,1);
@@ -763,10 +790,10 @@ test("Explorar no precipita una redada ni gasta horas de trabajo",async()=>{
 
 async function jacintaAfterBrother(){
  const g=await session(5);
- g.press("KeyN");g.tick(186);
+ rest(g);g.press("KeyQ");g.tick(186);
  const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
  g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
- g.shoot();g.tick(35);
+ g.shoot();g.tick(35);g.press("KeyQ");
  assert.equal(g.state.kinOutcome,"dead");
  g.pos.set(.32,1.58,.8);g.player.yaw=0;g.tick();
  assert.match(g.querySelector("aside").textContent,/Decir la verdad/);
@@ -789,14 +816,14 @@ test("Jacinta puede recibir un disparo real, no reaparece ni vuelve a pedir favo
  assert.equal(g.state.people.jacinta.alive,false);
  assert.equal(g.state.shots,1);assert.equal(g.gun.loaded,1);
  assert.ok(g.state.people.tomas.fear>=2);
- g.pos.set(0,1.58,4.1);g.press("KeyN");assert.equal(root.visible,false);
+ g.pos.set(0,1.58,4.1);rest(g);assert.equal(root.visible,false);
 });
 
 test("Mentirle a Jacinta no borra el hecho y su regreso permite pedir perdón sin comprar su afecto",async()=>{
  const g=await jacintaAfterBrother();g.press("KeyV");
- g.press("KeyN");g.press("KeyN");bargain(g);
+ rest(g);rest(g);bargain(g);
  assert.equal(g.state.phase,"night");
- g.press("KeyN");assert.equal(g.state.day,3);
+ rest(g);assert.equal(g.state.day,3);
  const root=g.world.getObjectByName("Jacinta");assert.ok(root.visible);
  g.pos.set(-1,1.58,1.9);g.player.yaw=Math.PI/2;g.tick();
  assert.match(g.querySelector("footer").textContent,/Tomás vio/);
@@ -808,12 +835,12 @@ test("Mentirle a Jacinta no borra el hecho y su regreso permite pedir perdón si
 test("Las astillas persisten al día siguiente y reparar cambia el mundo y el saldo",async()=>{
  const g=await session(1);g.pos.set(0,1.58,.8);g.press("KeyE");
  assert.ok(g.state.barricade);
- g.press("KeyN");for(let n=0;n<330&&g.state.barricade;n++)g.tick();
+ rest(g);for(let n=0;n<330&&g.state.barricade;n++)g.tick();
  assert.ok(g.state.propertyState.doorDamaged);
  assert.ok(g.world.getObjectByName("Astillas de la puerta").visible);
  // Resolve without duplicating a board, then look at the damaged doorway.
  if(g.state.phase==="raid")bargain(g);
- assert.equal(g.state.phase,"night");g.press("KeyN");
+ assert.equal(g.state.phase,"night");rest(g);
  g.pos.set(0,1.58,.8);g.player.yaw=0;g.tick();
  assert.match(g.querySelector("aside").textContent,/reparar/);
  g.press("KeyE");assert.equal(g.state.boards,1);
@@ -823,7 +850,7 @@ test("Las astillas persisten al día siguiente y reparar cambia el mundo y el sa
 test("El reloj diurno sigue visible sin Tab y desaparece al entrar en conflicto",async()=>{
  const g=await session(1);assert.match(g.querySelector("#daylight").textContent,/Mañana/);
  assert.ok(g.querySelector("header").hidden);
- g.press("KeyN");assert.equal(g.querySelector("#daylight").textContent,"");
+ rest(g);assert.equal(g.querySelector("#daylight").textContent,"");
 });
 
 test("Apuntar a Jacinta provoca miedo real y no consume munición",async()=>{
@@ -834,7 +861,7 @@ test("Apuntar a Jacinta provoca miedo real y no consume munición",async()=>{
  assert.equal(g.state.gifts.length,0);
 });
 test("Perdonar a un hermano herido deja una persona viva que puede dar su versión",async()=>{
- const g=await session(1);g.press("KeyN");g.press("KeyW",34);
+ const g=await session(1);rest(g);g.press("KeyQ");g.press("KeyW",34);
  for(let n=0;n<250;n++){
   const a=g.actors[0];g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);g.tick();
   if(g.querySelector("aside").textContent.includes("Preguntar"))break;
@@ -843,4 +870,75 @@ test("Perdonar a un hermano herido deja una persona viva que puede dar su versi�
  g.press("KeyQ");g.press("KeyH");
  assert.equal(g.state.phase,"night");assert.equal(g.state.kinOutcome,"wounded");
  assert.ok(g.state.people.hermano.alive);
+});
+
+test("El arma permanece enfundada al empezar una redada y R no la saca",async()=>{
+ const g=await session(1);
+ rest(g);assert.equal(g.state.phase,"raid");assert.equal(g.hand.visible,false);
+ g.press("KeyR");assert.equal(g.gun.rlPhase,"idle");
+ g.shoot();assert.equal(g.gun.loaded,2);
+ g.press("KeyQ");assert.ok(g.hand.visible);
+ g.press("KeyQ");assert.ok(!g.hand.visible);
+});
+
+test("Preparar tortilla en el comal requiere acciones manuales y no admite movimiento durante la masa",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");
+ assert.equal(g.state.cooking.stage,"press");assert.ok(g.world.getObjectByName("Masa").visible);assert.equal(g.state.ate,false);
+ const before=g.pos.clone();g.press("KeyW",30);assert.equal(g.pos.z,before.z);
+ completeTortilla(g);assert.equal(g.state.tortillas[0].result,"cooked");assert.ok(g.state.ate);
+ assert.ok(!g.world.getObjectByName("Masa").visible);
+});
+
+test("Dormir exige acercarse físicamente a la cama y N ya no adelanta la noche",async()=>{
+ const g=await session(1);
+ g.press("KeyN");assert.equal(g.state.phase,"day");
+ g.press("KeyE");assert.equal(g.state.phase,"day");
+ g.press("KeyA",5);assert.match(g.querySelector("aside").textContent,/Acostarse/);
+ g.press("KeyE");assert.equal(g.state.phase,"raid");
+ assert.equal(g.hand.visible,false);
+});
+test("Tras trabajar, se oye una advertencia y llegan visitantes todavía con luz",async()=>{
+ const g=await session(1);
+ g.press("KeyW",48);for(let i=0;i<3;i++)g.press("KeyE");
+ g.press("KeyS",48);g.tick(330);
+ assert.match(g.querySelector("#cue").textContent,/disparo/);
+ g.tick(270);assert.equal(g.state.phase,"raid");assert.ok(g.state.raidDaylight);
+ assert.equal(g.state.hunger,0);assert.equal(g.state.light,3);assert.equal(g.hand.visible,false);
+ bargain(g);assert.equal(g.state.phase,"day");assert.equal(g.state.encounters.length,1);
+ rest(g);assert.equal(g.state.phase,"night");
+});
+test("Jacinta busca a Tomás al día siguiente y la mentira puede descubrirse antes del tercer día",async()=>{
+ const g=await jacintaAfterBrother();g.press("KeyV");rest(g);
+ const j=g.world.getObjectByName("Jacinta"),t=g.world.getObjectByName("Tomas");
+ assert.ok(j.visible&&t.visible);const initial=j.position.clone();
+ g.tick(40);
+ assert.ok(j.position.distanceTo(initial)>.3);g.tick(120);
+ assert.ok(g.state.people.jacinta.memories.some(m=>m.event==="testimony"));
+ assert.ok(g.world.getObjectByName("Tierra removida y cruz").visible);
+ assert.equal(g.state.people.jacinta.belief,"dead");
+});
+test("El quinqué se acciona cerca de la mesa; fuera de la casa F no lo enciende",async()=>{
+ const g=await session(1);
+ const lamp=g.world.children.find(o=>o.isPointLight&&o.position.x===-1.57);
+ assert.ok(lamp);assert.equal(lamp.visible,false);
+ g.press("KeyW",48);g.press("KeyF");assert.equal(lamp.visible,false);
+ g.press("KeyS",37);g.press("KeyF");assert.equal(lamp.visible,true);
+ g.press("KeyF");assert.equal(lamp.visible,false);
+});
+test("Una pausa mantiene la masa sin cocinar y desenfundar la abandona una sola vez",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");
+ for(let i=0;i<3;i++)g.press("KeyE");g.tick(30);
+ const elapsed=g.state.cooking.elapsed;
+ g.win.document.exitPointerLock();g.tick(200);assert.equal(g.state.cooking.elapsed,elapsed);
+ g.querySelector("button").onclick();g.press("KeyQ");assert.ok(g.hand.visible);
+ assert.equal(g.state.tortillas.at(-1).result,"abandoned");assert.equal(g.state.cooking,null);
+ assert.equal(g.state.grain,0);assert.equal(g.state.meals,0);
+});
+
+test("La confirmación de la tortilla no reaparece al amanecer",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");completeTortilla(g);
+ assert.match(g.querySelector("#cue").textContent,/Tortilla cocida/);
+ rest(g);bargain(g);rest(g);
+ assert.equal(g.state.day,2);
+ assert.doesNotMatch(g.querySelector("#cue").textContent,/Tortilla cocida/);
 });

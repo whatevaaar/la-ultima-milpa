@@ -1,6 +1,6 @@
 # La última milpa
 
-Tres días en primera persona. Cinco mazorcas, tres vecinos y tres encuentros. Usa E de cerca para recoger, cocinar, sembrar o compartir. N cierra el día en casa.
+Tres días en primera persona. Cinco mazorcas, tres vecinos y tres encuentros. Usa E de cerca para recoger, cocinar, sembrar o compartir. E junto a la cama cierra la jornada; G accede a la reserva bajo ella.
 Los controles proceden de SEIS (bb87878).
 
 Con Node 22 ejecuta `npm ci` y `npm run dev`. Abre http://127.0.0.1:5173/.
@@ -78,7 +78,7 @@ también la siembra húmeda, la jarra vacía, la visita y el surco seco.
 
 ## Reconstrucción · siete fases
 
-Cada jornada termina con un encuentro jugable, desde el primer día. N en casa
+Cada jornada tiene un encuentro jugable, desde el primer día. E junto a la cama
 inicia el siguiente encuentro o, si ya se resolvió, el amanecer. Las labores consumen horas; caminar y explorar no gastan luz.
 
 - Q saca o guarda el arma. Encañonar a un visitante durante un instante lo vuelve
@@ -104,7 +104,7 @@ artificialmente la partida.
 ## El hermano · relaciones y consecuencias
 
 El día tiene seis horas de trabajo y no termina por un contador de segundos.
-El jugador decide cuándo volver a casa y pulsar N. El encuentro conserva su
+El jugador decide cuándo volver a casa y descansar en la cama. El encuentro conserva su
 propio tiempo de reacción. H pregunta por el motivo de una visita; guardar el
 arma durante el trato sólo prolonga la conversación una vez. Si queda un único
 visitante herido, guarda el arma y H permite dejarlo ir.
@@ -118,3 +118,22 @@ Apuntar o disparar a civiles altera sus recuerdos y disponibilidad.
 Las tablas rotas dejan restos físicos; repararlas cuesta dos horas y recupera
 una sola tabla. El reloj compacto se oculta durante los enfrentamientos; el
 inventario completo conserva Tab. Las opciones están debajo del diálogo.
+
+
+## La jornada interrumpida · acciones situadas
+
+- Q desenfunda y enfunda en cualquier fase; los encuentros no lo hacen por ti. R
+  no abre el tambor si guardaste el arma.
+- E ante el comal paga una mazorca, agua y dos horas. Aplana tres veces, deja
+  dorar cada cara, voltea y retira a tiempo. Si se quema, pierdes lo invertido.
+  Una tortilla cruda queda registrada, sin un debuff adicional por ahora.
+  Q abandona la masa para defenderte; la pausa congela el proceso.
+- La cama permite acostarse con E y guardar o recuperar la reserva con G.
+  N no tiene efecto. F acciona el quinqué cerca de la mesa, no a distancia.
+- A partir de tres horas restantes, un disparo lejano puede anticipar una
+  confrontación diurna. Resolverla devuelve el control de la jornada y no
+  crea una segunda redada esa noche.
+- Jacinta puede buscar a Tomás después de lo ocurrido con su hermano. Su
+  conversación cambia la creencia si mentiste; una cruz marca el duelo.
+  Las rutinas tienen objetivos y respetan obstáculos, pero aún no son una
+  simulación social general.

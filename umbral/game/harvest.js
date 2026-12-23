@@ -1,3 +1,5 @@
+import { createPressure } from "./pressure.js";
+import { startTortilla } from "./tortilla.js";
 import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
 import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
@@ -19,12 +21,14 @@ export function season(seed = 0) {
     propertyState:createPropertyState(),
     people:createCharacters(),events:[],kinOutcome:"unknown",kinAnswer:"",
     phase: "day",
+    pressure:createPressure(),raidDaylight:false,
     field: 5,
     grain: 0,
     seeds: 0,
     planted: [],
     raidLoss: null,
     ate: false,
+    cooking:null,tortillas:[],
     hunger: 0,
     gifts: [],
     light: DAYLIGHT,
@@ -69,7 +73,7 @@ export function reason(s, a) {
   if(a==="repair"&&!s.propertyState.doorDamaged)return "La puerta está entera";
   if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
-  if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
+  if (s.light < hours[a]) return "Falta luz · Descansa en la cama";
   if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
     return "No llevas maíz · " + s.field + " en la milpa";
   if (["plant", "eat"].includes(a) && !s.water)
@@ -109,12 +113,13 @@ export function act(s, a) {
     s.ate = false;
     s.phase = "day";
     s.light = startDay(s.fatigue);
+    s.pressure=createPressure();
     s.fatigue = 0;
     s.reply = "";
     s.night = "";
     return true;
   }
-  if (s.phase !== "day") return false;
+  if (s.phase !== "day" || s.cooking) return false;
   if(a==="apology")return apologize(s);
   if(a==="decline" && !s.gifts.includes(s.day) && !s.declined.includes(s.day)){
     s.declined.push(s.day);
@@ -131,8 +136,9 @@ export function act(s, a) {
   }
   if (a === "sleep") {
     if (!s.ate) s.hunger++;
-    s.phase = s.hunger === 3 ? "lost" : "raid";
-    s.raidLoss = null;
+    if(s.hunger===3)s.phase="lost";
+    else if(s.encounters.length>=s.day)nightAfterEncounter(s);
+    else{s.phase="raid";s.raidLoss=null;}
     return true;
   }
   if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
@@ -168,8 +174,7 @@ export function act(s, a) {
   if (a === "eat") {
     s.grain--;
     s.water--;
-    s.ate = true;
-    s.meals++;
+    s.cooking = startTortilla();
   }
   return true;
 }
@@ -179,16 +184,21 @@ export function resolveEncounter(s, outcome) {
   if (s.phase !== "raid") return false;
   s.encounters.push(outcome);
   if (outcome === "fight") s.violence++;
-  if (s.day === 3) {
-    s.phase = "finished";
-    return true;
-  }
-  s.phase = "night";
+  if(s.raidDaylight){s.raidDaylight=false;s.phase="day";return true;}
+  nightAfterEncounter(s);
+  return true;
+}
+export function beginDayEncounter(s){
+ if(s.phase!=="day"||s.encounters.length>=s.day||s.cooking)return false;
+ s.phase="raid";s.raidDaylight=true;s.raidLoss=null;return true;
+}
+function nightAfterEncounter(s){
+  if(s.day===3){s.phase="finished";return;}
+  s.phase="night";
   const event = (s.day + s.order) % 2 ? "water" : "watch";
   const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
   s.night = s.day===1 && ["dead","wounded"].includes(s.kinOutcome) && s.people.jacinta.alive ? "water" : paid || (event==="water"&&!s.people.jacinta.alive) || (event==="watch"&&!s.people.tomas.alive) ? "quiet" : event;
   if(s.day===1 && s.killedKin && s.people.jacinta.alive)s.night="water";
-  return true;
 }
 
 export function record(s) {
@@ -213,6 +223,7 @@ export function record(s) {
   if(s.kinAnswer==="truth")lines.push("Jacinta supo de tu boca lo de su hermano.");
   if(s.people.jacinta.memories.some(m=>m.event==="testimony"))lines.push("Jacinta descubrió tu silencio o tu mentira.");
   if(!s.people.jacinta.alive)lines.push("Jacinta no volvió a su casa.");
+  if(s.tortillas.some(t=>t.result==="burnt"))lines.push("Se quemó masa que ya no pudiste recuperar.");
   if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
   if(s.propertyState.doorDamaged)lines.push("La puerta quedó sin tablas.");
   if(s.propertyState.repairs)lines.push("Volviste a componer la puerta.");

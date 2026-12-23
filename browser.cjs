@@ -47,10 +47,20 @@ async function smoke() {
     await walkUntil("w", "Cortar");
     await page.keyboard.press("e");
     await page.keyboard.press("e");
-    await walkUntil("s", "Hacer tortillas");
+    await walkUntil("s", "Preparar tortilla");
     await page.keyboard.press("e");
-    await page.getByText(/Ya comiste hoy/).waitFor();
-    await page.keyboard.press("n");
+    for(let i=0;i<3;i++)await page.keyboard.press("e");
+    await page.waitForFunction(()=>{const t=document.querySelector("aside").textContent;return t.includes("Se está dorando")&&t.includes("Voltear");});
+    await page.keyboard.press("e");
+    await page.waitForFunction(()=>{const t=document.querySelector("aside").textContent;return t.includes("Se está dorando")&&t.includes("Retirar");});
+    await page.keyboard.press("e");
+    await page.getByText(/Tortilla cocida/).waitFor();
+    console.log("comal cocido");
+    await page.keyboard.down("s");
+    await page.waitForFunction(()=>!document.querySelector("aside").textContent.includes("Ya comiste hoy"));
+    await page.keyboard.up("s");
+    await walkUntil("a", "Acostarse");
+    await page.keyboard.press("e");
     await page.locator("footer[data-speaker=\"Hombre del patio\"]").waitFor();
     await page.screenshot({ path: "raid.jpg" });
     // A remote E or N is no longer a safe way to bypass an encounter.
