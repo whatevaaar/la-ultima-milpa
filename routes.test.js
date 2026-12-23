@@ -8,7 +8,7 @@ async function session(seed = 1) {
   const nodes = new Map();
   const querySelector = (name) => {
     if (!nodes.has(name))
-      nodes.set(name, { style: {}, value: 1, textContent: "" });
+      nodes.set(name, { style: {}, dataset:{}, value: 1, textContent: "" });
     return nodes.get(name);
   };
   const body = {
@@ -289,7 +289,7 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   let heard = false;
   for (let n = 0; n < 680; n++) {
     g.tick();
-    if (g.querySelector("footer").textContent.includes("Latas")) {
+    if (g.querySelector("#cue").textContent.includes("Latas")) {
       heard = true;
       break;
     }
@@ -605,4 +605,15 @@ test("El visitante no atraviesa la cámara mientras habla",async()=>{
   nearest=Math.min(nearest,Math.hypot(a.x-g.pos.x,a.z-g.pos.z));
  }
  assert.ok(nearest>1.5);
+});
+test("Diálogo, indicios y acciones no comparten la misma jerarquía",async()=>{
+  const g=await session(2);
+  assert.equal(g.querySelector("footer").textContent,"");
+  assert.ok(g.querySelector("header").hidden);
+  g.press("KeyW",49);g.player.yaw=Math.PI/2;g.tick();
+  const dialogue=g.querySelector("footer");
+  assert.equal(dialogue.dataset.speaker,"Jacinta");
+  assert.match(dialogue.textContent,/niño/);
+  assert.doesNotMatch(dialogue.textContent,/E ·|V ·|h de luz/);
+  assert.match(g.querySelector("aside").textContent,/V · No tengo/);
 });

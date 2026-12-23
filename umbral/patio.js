@@ -56,7 +56,9 @@ export function createGame(window, backend, effects) {
     button = $("button"),
     menu = $("main"),
     notice = $("aside"),
-    voice = $("footer");
+    voice = $("footer"),
+    cue = $("#cue");
+  function speak(speaker="",line=""){voice.dataset.speaker=speaker;voice.textContent=line;}
   const fallback = location.hash === "#webgl";
   const renderer = backend ?? new M.WebGPURenderer({ forceWebGL: fallback }),
     world = new M.Scene(),
@@ -373,7 +375,7 @@ export function createGame(window, backend, effects) {
     call = "HOMBRE · " + place + " — " + line;
     callUntil = time + 1.9;
   }
-  let statusUntil = 0;
+  let ammoUntil = 0;
   const status = $("header");
   const neighbor = () => neighbors[state.day - 1];
   const gave = () => state.gifts.includes(state.day);
@@ -421,7 +423,8 @@ export function createGame(window, backend, effects) {
       }
     }
     ears.forEach((ear, i) => (ear.visible = i < state.field));
-    statusUntil = time + 3;
+    ammoUntil = time + 2;
+    cue.textContent="";
     status.textContent = [
       day
         ? "Día " + state.day + " · " + state.light + " h de luz"
@@ -430,7 +433,7 @@ export function createGame(window, backend, effects) {
       "Agua " + state.water,
       "Siembra " + state.seeds,
       state.ate ? "Ya comiste" : "Ayunos " + state.hunger,
-    ].join("   ·   ");
+    ].join("\n");
   }
   function lookingAt(x, z) {
     const dx = x - pos.x,
@@ -465,14 +468,7 @@ export function createGame(window, backend, effects) {
             ? "Ya comiste hoy"
             : "E · Hacer tortillas y comer · −1 maíz y agua",
         ];
-      return [
-        "",
-        state.grain && !state.ate
-          ? "Acércate a la mesa junto al quinqué"
-          : state.field
-            ? "Sal al patio · El maíz está frente a la puerta"
-            : "La milpa quedó vacía",
-      ];
+      return ["",""];
     }
     if (Math.hypot(pos.x, pos.z + 6.94) < 1.67)
       return [
@@ -504,37 +500,22 @@ export function createGame(window, backend, effects) {
           ? "E · Cortar una mazorca  ·  Quedan " + state.field
           : "Sólo queda rastrojo",
       ];
-    return ["", "Pozo al fondo · Vecino a la izquierda · Siembra a la derecha"];
+    return ["",""];
   }
   function dayFrame(dt) {
-    const [action, label] = station();
+    const [action,label]=station();
     carry(state,dt,effort,time,Number(action==="give"));
-    notice.textContent =
-      reason(state, action) ||
-      label + (hours[action] ? " · " + hours[action] + " h" : "");
+    notice.textContent=reason(state,action)||label+(hours[action] && label.startsWith("E")?" · "+hours[action]+" h":"");
+    speak();
     if(state.phase==="night"){
       const speech=nightSpeech(state);
-      voice.textContent=speech ? speech.speaker.toUpperCase()+" — "+speech.line : "";
+      if(speech)speak(speech.speaker,speech.line);
     }else if(action==="give"){
       const speech=neighborSpeech(state);
-      voice.textContent=speech.speaker.toUpperCase()+" — "+speech.line;
-      if(!gave() && !state.declined.includes(state.day)) notice.textContent+="  ·  V No tengo";
+      speak(speech.speaker,speech.line);
+      if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    else if (state.day === 1 && state.light === 6 && !action) voice.textContent = "";
-    else if (pos.z > 0)
-      voice.textContent =
-        "N · Cerrar el día" +
-        (state.ate
-          ? ""
-          : state.hunger === 2
-            ? " · Sin comer no sobrevivirás"
-            : " · Pasarás hambre");
-    else voice.textContent = state.light < 2 ? "Vuelve a casa para cerrar el día" : "";
-    if (state.phase === "day" && pos.z > 0 && !action && state.light < 1)
-      notice.textContent = "Se fue la luz. N · Cerrar el día";
-    if (action === "pick" && state.light > 0)
-      voice.textContent =
-        "Pozo entre los muros · Siembra a la derecha · Cocina en casa";
+    cue.textContent=state.phase==="day" && state.light===0 && pos.z>0?"N · Anochecer":"";
   }
   function interact(code) {
     const action =
@@ -565,7 +546,7 @@ export function createGame(window, backend, effects) {
     syncScene();
   }
   syncScene();
-  statusUntil = -1;
+  ammoUntil = -1;
   function sound(hz, duration = 0.12, power = 0.07) {
     if (!audio) return;
     const osc = audio.createOscillator(),
@@ -599,8 +580,9 @@ export function createGame(window, backend, effects) {
     ears.forEach((ear, i) => (ear.visible = i < state.field));
     property.update(state);
     button.textContent = "VOLVER AL PRIMER DÍA";
-    voice.textContent = "";
+    speak();
     notice.textContent = "";
+    cue.textContent="";
   }
   function enter() {
     if (ended) return location.reload();
@@ -647,7 +629,7 @@ export function createGame(window, backend, effects) {
     if (!active || e.repeat) return;
     keys.add(e.code);
     if (e.code === "KeyQ" && isWeaponReady(gun)) {
-      drawn=!drawn;focus=false;hand.visible=drawn;
+      drawn=!drawn;focus=false;hand.visible=drawn;ammoUntil=time+2;
       return;
     }
     if (state.phase !== "raid" && !(drawn && (e.code==="KeyR" || RELOAD_BINDINGS.mobile[e.code]))) {
@@ -708,6 +690,7 @@ export function createGame(window, backend, effects) {
     if(state.phase!=="raid")return;
     aim();
     visit.fired = true;
+    ammoUntil=time+2;
 
     blast(0);
     const live = actors.filter((a) => !a.dead);
@@ -779,7 +762,7 @@ export function createGame(window, backend, effects) {
         pos.z > (state.phase === "raid" ? 8 : 5) ||
         (guest && Math.hypot(pos.x-guest.body.position.x,pos.z-guest.body.position.z)<.61) ||
         (jacinta.root.visible && Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<.61) ||
-        (state.phase==="raid" && actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<.8)) ||
+        (state.phase==="raid" && actors.some(a=>!a.dead && Math.hypot(a.x-pos.x,a.z-pos.z)<(visit.fired||visit.threatened||visit.called&&visit.grace<=0?.8:1.5))) ||
         boxes.some((box) => blocked(box, pos))
       )
         pos[axis] = old;
@@ -947,25 +930,15 @@ export function createGame(window, backend, effects) {
           : "El último paso se perdió en la acequia. No te encontraron.",
       );
     }
-    voice.textContent =
-      alarmUntil > time
-        ? "Latas en la puerta trasera"
-        : aiming
-          ? behind
-            ? "VOZ · Detrás de la casa — ¡Al suelo!"
-            : "VOZ · En el patio — ¡Quieto!"
-          : time < callUntil ? call
-          : time < 3 && jacintaWarned(state)
-            ? actors.length > 1
-              ? "JACINTA — Vi dos sombras en la cuesta."
-              : "JACINTA — Viene solo. Es mi hermano."
-            : hostile
-              ? visit.quiet > 10
-                ? "VOZ · Camino — Aquí ya no queda nadie."
-                : "La acequia queda detrás de la casa."
-              : visit.called
-                ? "HOMBRE DEL PATIO — "+visitorSpeech(state)
-                : "";
+    cue.textContent=alarmUntil>time?"Latas en la puerta trasera":"";
+    if(aiming)speak(behind?"Detrás de la casa":"Hombre del patio",behind?"¡Al suelo!":"¡Quieto!");
+    else if(time<callUntil){
+      const [speaker,line]=call.split(" — ");
+      speak(speaker,line);
+    }else if(time<3 && jacintaWarned(state))speak("Jacinta",state.day===1?"Viene mi hermano.":"Vi gente por la cuesta.");
+    else if(hostile && visit.quiet>10)speak("Camino","Aquí no hay nadie.");
+    else if(!hostile && visit.called)speak("Hombre del patio",visitorSpeech(state));
+    else speak();
   }
   function blast(pan, source = flash) {
     fx.layer(4800, pan, 0.86, 0.21);
@@ -1070,7 +1043,7 @@ export function createGame(window, backend, effects) {
       if (state.phase === "raid") {
         if(drawn)animateGun(dt);
         else notice.textContent="";
-        if (canBargain()) notice.textContent = offer(state);
+        if (canBargain()) notice.textContent = offer(state).split("    ").join("\n");
       } else {
         jacinta.update(time,dt,pos);
         if(guest) greet(guest,dt,pos,state.phase==="day" && gave());
@@ -1083,11 +1056,11 @@ export function createGame(window, backend, effects) {
         }
       }
     }
-    status.hidden = !active || state.phase === "raid" ||
-      (time > statusUntil && !keys.has("Tab"));
-    $("span").hidden = $("i").hidden = !drawn || !active;
+    status.hidden = !active || !keys.has("Tab");
+    $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
+    $("i").hidden = !active || !drawn;
     if (active && drawn) $("i").hidden = !isWeaponReady(gun);
-    if (!active) voice.textContent = notice.textContent = "";
+    if (!active) {speak();notice.textContent=cue.textContent="";}
 
     renderer.render(world, camera);
   }

@@ -151,10 +151,10 @@ async function run() {
       );
       if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
       if (name === "jacinta")
-        assert.match(await page.locator("footer").innerText(), /JACINTA/);
+        assert.equal(await page.locator("footer").getAttribute("data-speaker"),"Jacinta");
       if (name === "ofrenda") assert.ok(status.carry);
       if (name === "entrega") assert.ok(status.gift);
-      if (name === "luz") assert.match(await page.locator("footer").innerText(), /LUZ/);
+      if (name === "luz") assert.equal(await page.locator("footer").getAttribute("data-speaker"),"Luz");
       if (name === "pozo")
         assert.match(await page.locator("aside").innerText(), /Sacar/);
       if (name === "guardia")
