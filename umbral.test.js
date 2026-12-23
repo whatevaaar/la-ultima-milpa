@@ -192,6 +192,7 @@ test("Ni el agua ni la luz se cobran cuando falla una labor", () => {
   const s = season();
   for (const a of ["pick", "pick", "pick", "plant", "plant"])
     assert.ok(act(s, a));
+  s.light=0;
   const before = { ...s };
   assert.equal(act(s, "eat"), false);
   assert.equal(act(s, "draw"), false);
@@ -208,7 +209,7 @@ test("Ni el agua ni la luz se cobran cuando falla una labor", () => {
   assert.equal(s.well, 0);
   assert.equal(s.water, 3);
   assert.ok(act(s, "eat"));
-  assert.equal(s.light, 0);
+  assert.equal(s.light, 6);
 });
 test("Los favores previos pueden dejar la noche en silencio", () => {
   const s = season(2);
@@ -328,13 +329,15 @@ test("La palabra y bajar el arma compran tiempo una sola vez; perdonar exige una
  assert.equal(intervene(v,"mercy",{...near,drawn:false,wounded:true}),"");
 });
 
-import { daylightLabel, spendDaylight, startDay } from "./umbral/game/clock.js";
-test("El reloj único sólo gasta luz en compromisos y conserva el saldo si no alcanza",()=>{
+import { daylightLabel, advanceClock, startDay, startWork, tickWork } from "./umbral/game/clock.js";
+test("El reloj avanza por segundos y las labores no saltan horas",()=>{
  const s=season();assert.equal(daylightLabel(s.light),"Mañana");
- assert.ok(spendDaylight(s,2));assert.equal(daylightLabel(s.light),"Mediodía");
- assert.ok(!spendDaylight(s,5));assert.equal(s.light,4);
- assert.ok(spendDaylight(s,4));assert.equal(daylightLabel(s.light),"Crepúsculo");
- assert.equal(startDay(2),4);assert.equal(startDay(10),0);
+ assert.ok(startWork(s,"pick"));assert.equal(tickWork(s,1),"");
+ assert.equal(tickWork(s,.5),"pick");assert.equal(s.light,6);
+ advanceClock(s,25);assert.equal(s.light,5);
+ advanceClock(s,50);assert.equal(daylightLabel(s.light),"Mediodía");
+ advanceClock(s,100);assert.equal(daylightLabel(s.light),"Crepúsculo");
+ assert.equal(startDay(2),4);
 });
 
 import { kinOutcome, answerKin, advancePeople, harmCharacter, kinRevisit, kinRevisitLine, needsKinAnswer } from "./umbral/game/characters.js";
@@ -402,11 +405,11 @@ test("Atacar a una civil cierra favores posteriores; una mazorca no compra el pe
 
 test("La masa se paga una vez; cocinar ambos lados, retirar cruda o quemar cambia el resultado",()=>{
  for(const [wait,result] of [[2,"cooked"],[.2,"raw"],[5,"burnt"]]){
-  const s=season();rawAct(s,"pick");assert.ok(rawAct(s,"eat"));assert.equal(s.grain,0);assert.equal(s.water,1);assert.equal(s.light,3);assert.equal(rawAct(s,"eat"),false);
+  const s=season();rawAct(s,"pick");assert.ok(rawAct(s,"eat"));assert.equal(s.grain,0);assert.equal(s.water,1);assert.equal(s.light,6);assert.equal(rawAct(s,"eat"),false);
   for(let i=0;i<3;i++)stepTortilla(s);
   advanceTortilla(s,wait);
   if(s.cooking){stepTortilla(s);advanceTortilla(s,wait);stepTortilla(s);}
-  assert.equal(s.tortillas[0].result,result);assert.equal(s.meals,result==="burnt"?0:1);
+  assert.equal(s.tortillas[0].result,result);assert.equal(s.meals,result==="cooked"?1:0);
   assert.equal(s.cooking,null);assert.equal(s.grain,0);
  }
 });
@@ -434,4 +437,20 @@ test("Las rutinas dependen de la jornada y del duelo; el trayecto respeta obstá
  s.kinOutcome="dead";s.kinAnswer="lie";s.day=2;
  assert.ok(shareTestimony(s));assert.equal(j.belief,"dead");
  assert.equal(shareTestimony(s),false);
+});
+
+
+import { consumeDaylight, weakness, bodyCue } from "./umbral/game/survival.js";
+test("La tortilla cruda sólo alivia parcialmente: la cocida recupera fuerzas y reduce el ayuno",()=>{
+ const s=season();consumeDaylight(s,6);const initial=s.energy;
+ rawAct(s,"pick");rawAct(s,"eat");for(let i=0;i<5;i++)stepTortilla(s);
+ assert.ok(s.energy>initial&&s.energy<.7);assert.equal(s.meals,0);assert.equal(s.nourished,false);
+ rawAct(s,"sleep");assert.equal(s.hunger,1);assert.match(bodyCue(s),/estómago|tiemblan/);
+ resolveEncounter(s,"fight");rawAct(s,"wake");
+ const weak=weakness(s);rawAct(s,"pick");act(s,"eat");assert.equal(s.meals,1);
+ assert.ok(weakness(s)<weak);rawAct(s,"sleep");assert.equal(s.hunger,0);
+});
+test("Descansar acelera el reloj sin saltar instantáneamente al encuentro",()=>{
+ const s=season();advanceClock(s,1,true);assert.equal(s.phase,"day");assert.equal(s.light,4.5);
+ advanceClock(s,3,true);assert.equal(s.light,0);assert.ok(rawAct(s,"sleep"));assert.equal(s.phase,"raid");
 });

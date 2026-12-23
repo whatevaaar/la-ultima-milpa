@@ -4,7 +4,8 @@ import { routineGoal, advanceRoutine } from "./game/routines.js";
 import { daylightHUD, earlyHint } from "./game/ui.js";
 import { breakDoor, registerMark } from "./game/property-state.js";
 import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter, shareTestimony } from "./game/characters.js";
-import { daylightLabel } from "./game/clock.js";
+import { daylightLabel, clockLabel, advanceClock, startWork, tickWork } from "./game/clock.js";
+import { consumeDaylight, weakness, bodyCue } from "./game/survival.js";
 import { createEncounter, conversation, intervene, encounterLine } from "./game/encounter.js";
 import { neighborSpeech, nightSpeech, visitorSpeech } from "./game/dialogue.js";
 import { makeJacinta } from "./jacinta.js";
@@ -23,7 +24,6 @@ import {
 import { buildWell } from "./well.js";
 import { buildProperty } from "./property.js";
 import {
-  hours,
   reason,
   nightOffer,
   record,
@@ -508,12 +508,13 @@ export function createGame(window, backend, effects) {
     cue.textContent="";
     status.textContent = [
       day
-        ? "Día " + state.day + " · " + daylightLabel(state.light) + " · " + state.light + " h de luz"
+        ? "Día " + state.day + " · " + daylightLabel(state.light) + " · " + clockLabel(state.light) + " de luz"
         : "Noche " + state.day,
       "Maíz " + state.grain,
       "Agua " + state.water,
       "Siembra " + state.seeds,
-      state.ate ? "Ya comiste" : "Ayunos " + state.hunger,
+      state.nourished ? "Ya comiste" : "Ayunos " + state.hunger,
+      "Fuerzas " + Math.round(state.energy*100) + "%",
     ].join("\n");
   }
   function lookingAt(x, z) {
@@ -553,7 +554,7 @@ export function createGame(window, backend, effects) {
       if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
         return [
           "eat",
-          state.ate
+          state.nourished
             ? "Ya comiste hoy"
             : "E · Preparar tortilla · −1 maíz y agua",
         ];
@@ -596,7 +597,7 @@ export function createGame(window, backend, effects) {
     const [action,label]=station();
     notice.dataset.mode="";
     carry(state,dt,effort,time,Number(action==="give"));
-    notice.textContent=reason(state,action)||label+(hours[action] && label.startsWith("E")?" · "+hours[action]+" h":"");
+    notice.textContent=reason(state,action)||label;
     speak();
     if(state.phase==="night"){
       const speech=nightSpeech(state);
@@ -606,7 +607,7 @@ export function createGame(window, backend, effects) {
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    cue.textContent=state.phase==="day" && state.light===0?"Sin luz para labores · descansa en la cama":earlyHint(state,time,action);
+    cue.textContent=state.phase==="day" && state.light===0?"Sin luz para labores · descansa en la cama":earlyHint(state,time,action)||bodyCue(state);
   }
   function interact(code) {
     const action =
@@ -615,6 +616,12 @@ export function createGame(window, backend, effects) {
       code === "KeyG" && state.phase==="day" && atBed() ? (state.cache?"recover":"hide") : code === "KeyE"
           ? station()[0]
           : code==="KeyV" && state.phase==="day" && station()[0]==="give" ? "decline" : "";
+    if(action==="sleep"){state.resting=true;return;}
+    if(state.phase==="day" && !reason(state,action) && startWork(state,action))return;
+    commitAction(action);
+  }
+  function commitAction(action) {
+    const wasResting=state.resting;
     if (!act(state, action)) return;
     if(action==="eat"){lastSizzle=time;priorCookingView={...player};player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
     if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
@@ -628,11 +635,8 @@ export function createGame(window, backend, effects) {
       return finish("El hambre", "Al tercer día ya no pudiste levantarte.");
     if (action === "sleep" || action === "wake") {
       callUntil = -1;alarmUntil=doorUntil=-1;
-      pos.set(0, 1.58, 4.1);
-      player.pitch = -0.065;
-      player.yaw = 0;
+      if(action==="wake"||wasResting){pos.set(0, 1.58, 4.1);player.pitch=-.065;player.yaw=0;}
       time = 0;
-      if (state.phase === "raid" && state.hunger >= 2) hp = Math.min(hp,1);
     }
     syncScene();
   }
@@ -720,6 +724,10 @@ export function createGame(window, backend, effects) {
     if (active && e.code === "Tab") e.preventDefault?.();
     if (!active || e.repeat) return;
     keys.add(e.code);
+    if(state.work || state.resting){
+      if(["KeyQ","KeyW","KeyA","KeyS","KeyD"].includes(e.code)){state.work=null;state.resting=false;}
+      else return;
+    }
     if(state.cooking){
       if(e.code==="KeyE"){cookFeedback(stepTortilla(state));return;}
       if(e.code==="KeyQ"){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
@@ -761,7 +769,7 @@ export function createGame(window, backend, effects) {
   function aim() {
     camera.rotation.set(player.pitch + kick, player.yaw + side, 0, "YXZ");
     camera.updateMatrixWorld();
-    const b = breathingSway(phase, effort, 1 - hp / 2),
+    const b = breathingSway(phase, Math.min(1,effort+weakness(state)*.55), 1 - hp / 2),
       f = camera.projectionMatrix.elements[5];
     const x = (Math.tan(b.yaw) * f) / camera.aspect,
       y = Math.tan(b.pitch) * f;
@@ -864,7 +872,7 @@ export function createGame(window, backend, effects) {
       0,
       +keys.has("KeyS") - keys.has("KeyW"),
     );
-    const sprint = keys.has("ShiftLeft") && !focus && state.hunger < 2 && !keys.has("ControlLeft");
+    const sprint = keys.has("ShiftLeft") && !focus && weakness(state)<.7 && !keys.has("ControlLeft");
     effort += (delta.lengthSq() ? 1 - effort : -effort) * dt * 4;
     delta
       .normalize()
@@ -876,7 +884,7 @@ export function createGame(window, backend, effects) {
             "mobile",
             sprint,
           ) *
-          (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1) * (hp===1?.76:1),
+          (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1) * (hp===1?.76:1)*(1-.22*Math.max(0,(weakness(state)-.25)/.75)),
       );
     for (const axis of ["x", "z"]) {
       const old = pos[axis];
@@ -1156,16 +1164,25 @@ export function createGame(window, backend, effects) {
       camera.updateProjectionMatrix();
 
       phase += dt * 3;
-      if(!state.cooking)walk(dt);
+      if(!state.cooking&&!state.work&&!state.resting)walk(dt);
+      consumeDaylight(state,advanceClock(state,dt,state.resting));
+      if(state.phase==="day"){
+        const action=tickWork(state,dt);
+        if(action)commitAction(action);
+        if(state.light<=0){
+          if(state.cooking){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
+          commitAction("sleep");
+        }
+      }
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
-      if(state.phase==="day"){
+      if(state.phase==="day"&&!state.resting){
         const pressure=pressureTick(state,dt,seed,pos.z<-2.5);
         if(pressure==="warning"){fx.layer(420,-.8,.4,.65);fx.layer(1600,-.8,.16,.3);}
         if(pressure==="arrive"){
           if(state.cooking){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
-          if(beginDayEncounter(state)){time=0;syncScene();}
+          if(beginDayEncounter(state)){state.work=null;time=0;syncScene();}
         }
       }
       if (state.phase === "raid") threat(dt);
@@ -1206,6 +1223,8 @@ export function createGame(window, backend, effects) {
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         cookingFrame(dt);
+        if(state.work){speak();notice.textContent=({pick:"Cortando la mazorca",plant:"Preparando el surco",draw:"Sacando agua",bar:"Atrancando la puerta",repair:"Reparando la puerta",hide:"Ocultando el maíz",alarm:"Colgando las latas",give:"Entregando maíz"}[state.work.action]||"Trabajando")+"… · Muévete para interrumpir";}
+        if(state.resting){speak();notice.textContent="Descansando hasta el oscurecer… · Muévete para levantarte";}
         if(time<socialLineUntil&&jacinta.root.visible&&Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<4){
           speak("Jacinta",state.kinOutcome==="dead"?"¿Dónde lo dejaste, Tomás? Llévame.":"¿En qué casa está? Tengo que ir.");
         }
@@ -1221,6 +1240,7 @@ export function createGame(window, backend, effects) {
     }
     $("#daylight").textContent=active?daylightHUD(state):"";
     status.hidden = !active || !keys.has("Tab");
+    if(!status.hidden)status.textContent=[state.phase==="day"?"Día "+state.day+" · "+clockLabel(state.light)+" de luz":"Noche "+state.day,"Maíz "+state.grain,"Agua "+state.water,"Siembra "+state.seeds,"Fuerzas "+Math.round(state.energy*100)+"%",state.nourished?"Ya comiste":"Ayunos "+state.hunger].join("\n");
     $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
     $("i").hidden = !active || !drawn;
     if (active && drawn) $("i").hidden = !isWeaponReady(gun);

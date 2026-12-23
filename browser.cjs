@@ -45,8 +45,11 @@ async function smoke() {
     }
     await page.screenshot({ path: "day.jpg" });
     await walkUntil("w", "Cortar");
-    await page.keyboard.press("e");
-    await page.keyboard.press("e");
+    for(let i=0;i<2;i++){
+      await page.keyboard.press("e");
+      await page.waitForFunction(()=>document.querySelector("aside").textContent.includes("Cortando"));
+      await page.waitForFunction(()=>document.querySelector("aside").textContent.includes("Cortar"));
+    }
     await walkUntil("s", "Preparar tortilla");
     await page.keyboard.press("e");
     for(let i=0;i<3;i++)await page.keyboard.press("e");

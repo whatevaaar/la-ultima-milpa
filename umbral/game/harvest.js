@@ -2,19 +2,9 @@ import { createPressure } from "./pressure.js";
 import { startTortilla } from "./tortilla.js";
 import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
-import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
+import { DAYLIGHT, startDay, WORK_SECONDS } from "./clock.js";
+import { closeNutrition } from "./survival.js";
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
-export const hours = {
-  pick: 1,
-  eat: 2,
-  give: 1,
-  plant: 1,
-  draw: 2,
-  hide: 2,
-  alarm: 2,
-  bar: 2,
-  repair:2,
-};
 export function season(seed = 0) {
   return {
     day: 1,
@@ -27,7 +17,7 @@ export function season(seed = 0) {
     seeds: 0,
     planted: [],
     raidLoss: null,
-    ate: false,
+    ate: false,nourished:false,energy:1,work:null,resting:false,
     cooking:null,tortillas:[],
     hunger: 0,
     gifts: [],
@@ -60,10 +50,10 @@ export function season(seed = 0) {
   };
 }
 export function reason(s, a) {
-  if (!(a in hours)) return "";
+  if (!Object.hasOwn(WORK_SECONDS,a)) return "";
   if (a === "draw" && s.water >= 3) return "La jarra está llena";
   if (a === "draw" && !s.well) return "Se secó el pozo";
-  if (a === "eat" && s.ate) return "Ya comiste hoy";
+  if (a === "eat" && s.nourished) return "Ya comiste hoy";
   if (a === "pick" && !s.field) return "Sólo queda rastrojo";
   if (a === "give" && !s.people[dayCharacter(s.day)].alive)return "Ya no vendrá";
   if(a==="give" && s.people[dayCharacter(s.day)].fear>=2)return "No quiere acercarse";
@@ -73,7 +63,7 @@ export function reason(s, a) {
   if(a==="repair"&&!s.propertyState.doorDamaged)return "La puerta está entera";
   if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
-  if (s.light < hours[a]) return "Falta luz · Descansa en la cama";
+  if (s.light <= 0) return "Falta luz · Descansa en la cama";
   if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
     return "No llevas maíz · " + s.field + " en la milpa";
   if (["plant", "eat"].includes(a) && !s.water)
@@ -110,7 +100,7 @@ export function act(s, a) {
     if (!s.reply && s.night !== "quiet") s.ignored.push(s.night);
     s.day++;
     advancePeople(s);
-    s.ate = false;
+    s.ate = false;s.nourished=false;s.work=null;s.resting=false;
     s.phase = "day";
     s.light = startDay(s.fatigue);
     s.pressure=createPressure();
@@ -135,14 +125,14 @@ export function act(s, a) {
     return true;
   }
   if (a === "sleep") {
-    if (!s.ate) s.hunger++;
+    closeNutrition(s);s.resting=false;s.work=null;s.light=0;
     if(s.hunger===3)s.phase="lost";
     else if(s.encounters.length>=s.day)nightAfterEncounter(s);
     else{s.phase="raid";s.raidLoss=null;}
     return true;
   }
-  if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
-  if(!spendDaylight(s,hours[a]))return false;
+  if (!Object.hasOwn(WORK_SECONDS, a) || reason(s, a)) return false;
+
   if (a === "pick") {
     s.field--;
     s.grain++;
