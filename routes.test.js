@@ -962,3 +962,31 @@ test("El visitante llega aunque el jugador no trabaje ni se acueste",async()=>{
  assert.equal(g.state.phase,"raid");assert.equal(g.state.raidDaylight,true);
  assert.equal(g.state.field,5);assert.ok(g.state.energy<.8);
 });
+
+// A complete season through the actual interaction handlers. Station positions
+// are set for precision; combat and bargaining use the same route helpers.
+test("Sembrar durante la crisis permite volver semanas después y cosechar sólo después de regar",async()=>{
+ const g=await session(1);
+ const use=(x,z,yaw=0)=>{g.pos.set(x,1.58,z);g.player.yaw=yaw;g.tick();g.press("KeyE");};
+ use(0,-3.4);for(let i=0;i<4;i++)g.press("KeyE");
+ assert.equal(g.state.grain,5);
+ use(3,-2.5);assert.equal(g.state.cropPlots[0].stage,"seed");
+ use(0,-6.94);assert.equal(g.state.water,3);
+ use(0,2.7);completeTortilla(g);rest(g);aimedFight(g);
+ rest(g);use(0,2.7);completeTortilla(g);rest(g);bargain(g);
+ rest(g);use(-1,-2.5,Math.PI/2);assert.ok(g.state.gifts.includes(3));
+ rest(g);bargain(g);
+ assert.equal(g.state.cropChapter,1);assert.equal(g.state.phase,"day");
+ assert.equal(g.state.cropPlots[0].stage,"sprout");
+ assert.ok(g.plots[0].getObjectByName("Brote de maíz").visible);
+ assert.match(g.querySelector("#daylight").textContent,/Dos semanas después/);
+ const water=g.state.water;use(3,-2.5);assert.equal(g.state.water,water-1);
+ assert.ok(g.state.cropPlots[0].watered);g.press("KeyE");assert.equal(g.state.water,water-1);
+ rest(g);assert.equal(g.state.cropChapter,2);
+ assert.ok(g.plots[0].getObjectByName("Maíz maduro").visible);
+ const grain=g.state.grain;use(3,-2.5);assert.equal(g.state.grain,grain+2);
+ g.press("KeyE");assert.equal(g.state.grain,grain+2);
+ assert.ok(!g.plots[0].getObjectByName("Maíz maduro").visible);
+ rest(g);assert.ok(g.title());assert.equal(g.state.harvested,2);
+ console.log("PLAYTEST cultivation",g.metrics(),g.title());
+});

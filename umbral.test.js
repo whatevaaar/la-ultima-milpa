@@ -454,3 +454,23 @@ test("Descansar acelera el reloj sin saltar instantáneamente al encuentro",()=>
  const s=season();advanceClock(s,1,true);assert.equal(s.phase,"day");assert.equal(s.light,4.5);
  advanceClock(s,3,true);assert.equal(s.light,0);assert.ok(rawAct(s,"sleep"));assert.equal(s.phase,"raid");
 });
+
+import { openCropChapter, nextCropChapter } from "./umbral/game/crops.js";
+test("Una temporada no crea cosechas gratis: sólo madura el brote que recibió agua",()=>{
+ const s=season();s.grain=2;
+ assert.ok(rawAct(s,"plant"));assert.ok(rawAct(s,"plant"));assert.equal(s.seeds,2);
+ assert.equal(rawAct(s,"harvestCrop"),false);
+ s.phase="finished";s.meals=2;assert.ok(openCropChapter(s));assert.equal(s.well,3);
+ s.phase="day";assert.ok(rawAct(s,"draw"));assert.ok(rawAct(s,"waterCrop"));
+ assert.equal(s.cropPlots[0].watered,true);assert.equal(s.cropPlots[1].watered,false);
+ assert.ok(nextCropChapter(s));assert.equal(s.cropPlots[0].stage,"ripe");assert.equal(s.cropPlots[1].stage,"wilted");
+ assert.ok(rawAct(s,"harvestCrop"));assert.equal(s.grain,2);assert.equal(s.harvested,2);assert.equal(s.seeds,0);
+ assert.equal(rawAct(s,"harvestCrop"),false);
+});
+test("No hay salto agrícola si moriste, huiste o no sembraste",()=>{
+ const s=season();s.grain=1;rawAct(s,"plant");
+ s.meals=1;s.phase="finished";assert.equal(openCropChapter(s),false);
+ s.meals=2;s.abandoned=true;assert.equal(openCropChapter(s),false);
+ s.abandoned=false;s.phase="lost";assert.equal(openCropChapter(s),false);
+ assert.equal(openCropChapter({...season(),phase:"finished",meals:3}),false);
+});

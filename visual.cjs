@@ -33,6 +33,15 @@ async function run() {
  function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
  function nightFixture(){cook();app.state.grain++;rest();bargain()}
  window.capture=async step=>{
+ if(['brotes','cosecha'].includes(step)){
+ app.state.grain=2;app.pos.set(3,1.58,-2.5);press('KeyE');press('KeyE');
+ app.state.day=3;app.state.meals=2;app.state.encounters=['trade','trade','trade'];rest();
+ app.pos.set(0,1.58,-6.94);press('KeyE');
+ app.pos.set(3,1.58,-2.5);press('KeyE');
+ if(step==='cosecha')rest();
+ app.pos.set(1.75,1.58,-3.15);
+ app.player.yaw=Math.atan2(app.pos.x-2.55,app.pos.z+2.42);app.player.pitch=step==='brotes'?-.65:-.35;tick();
+ }
  if(step==='labor'){app.pos.set(0,1.58,-3.4);window.onkeydown({code:'KeyE'});tick(12);window.onkeyup({code:'KeyE'});}
  if(step==='hambre'){app.state.energy=.2;app.state.hunger=1;tick(400);window.onkeydown({code:'Tab',preventDefault(){}});}
  if(step==='arma-enfundada'){rest();tick(185);}
@@ -109,7 +118,7 @@ async function run() {
  }
  tick()
  draw(world,camera)
- return {drawn:app.hand.visible,memorial:world.getObjectByName("Tierra removida y cruz").visible,raidDaylight:app.state.raidDaylight,activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
+ return {cropChapter:app.state.cropChapter,sprout:app.plots[0].getObjectByName("Brote de maíz").visible,ripe:app.plots[0].getObjectByName("Maíz maduro").visible,wilted:app.plots[1].getObjectByName("Brote marchito").visible,drawn:app.hand.visible,memorial:world.getObjectByName("Tierra removida y cruz").visible,raidDaylight:app.state.raidDaylight,activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
  }
  `,
     },
@@ -159,7 +168,9 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="labor"){assert.match(await page.locator("aside").innerText(),/Cortando/);assert.equal(status.field,5);}
+      if(name==="brotes"){assert.equal(status.cropChapter,1);assert.ok(status.sprout);assert.match(await page.locator("#daylight").innerText(),/semanas después/);}
+      else if(name==="cosecha"){assert.equal(status.cropChapter,2);assert.ok(status.ripe&&status.wilted);assert.match(await page.locator("#daylight").innerText(),/meses después/);}
+      else if(name==="labor"){assert.match(await page.locator("aside").innerText(),/Cortando/);assert.equal(status.field,5);}
       else if(name==="hambre"){assert.match(await page.locator("#cue").innerText(),/tiemblan/);assert.match(await page.locator("header").innerText(),/Fuerzas/);}
       else if(name==="arma-enfundada"){assert.equal(status.phase,"raid");assert.equal(status.drawn,false);}
       else if(name==="duelo-social"){assert.equal(status.phase,"day");assert.ok(status.memorial);}
@@ -259,6 +270,8 @@ async function run() {
     await fresh(1);await newScene("reloj");
     await fresh(1);await newScene("labor");
     await fresh(1);await newScene("hambre");
+    await fresh(1);await newScene("brotes");
+    await fresh(1);await newScene("cosecha");
     await fresh(1);await newScene("jacinta-duelo");
     await fresh(1);await newScene("puerta-rota");
     await fresh(1);await newScene("comal");
@@ -267,7 +280,7 @@ async function run() {
     await fresh(1);await newScene("duelo-social");
     await fresh(1);await newScene("arma-enfundada");
     await page.setViewportSize({width:520,height:340});
-    for(const name of ["comal","cama","jacinta-duelo"]){
+    for(const name of ["comal","cama","jacinta-duelo","cosecha"]){
       await fresh(1);await newScene(name);
       const boxes=await page.locator("footer,aside,#cue").evaluateAll(nodes=>nodes.filter(n=>n.getClientRects().length).map(n=>{const r=n.getBoundingClientRect();return [r.left,r.top,r.right,r.bottom]}));
       assert.ok(boxes.every(([l,t,r,b])=>l>=0&&t>=0&&r<=520&&b<=340));

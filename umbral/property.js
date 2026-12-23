@@ -41,7 +41,25 @@ export function buildProperty({ world, group, shape, tube, wood, iron, gold }) {
       shape(cracks, 0x342820, sign * .065, 0, 0, .025, .01, .22).rotation.y = sign * .7;
     }
     cracks.name = "Tierra seca";
-    return { plot, damp, cracks };
+    // Different silhouettes, not just wet/dry ground, communicate growth.
+    const sprout=group(plot,0,.045,0);sprout.name="Brote de maíz";
+    const mature=group(plot,0,.045,0);mature.name="Maíz maduro";
+    const wilted=group(plot,0,.045,0);wilted.name="Brote marchito";
+    shape(sprout,0x648342,0,.15,0,.027,.3,.027,tube);
+    for(const sign of [-1,1]){
+      shape(sprout,0x76944b,sign*.075,.16,0,.20,.025,.075).rotation.z=sign*.65;
+      shape(wilted,0x82613b,sign*.09,.065,0,.20,.022,.052).rotation.z=sign*-.22;
+    }
+    shape(mature,0x998759,0,.68,0,.055,1.35,.055,tube);
+    for(let j=0;j<5;j++){
+      const sign=j%2?1:-1;
+      shape(mature,0xa28d50,sign*.18,.28+j*.19,0,.44,.035,.1).rotation.z=sign*.42;
+    }
+    for(const sign of [-1,1]){
+      shape(mature,gold,sign*.075,.66+sign*.13,0,.08,.23,.075,tube).rotation.z=sign*.22;
+      shape(mature,0xa29451,sign*.12,.57+sign*.13,0,.065,.16,.095).rotation.z=sign*.33;
+    }
+    return { plot, damp, cracks, sprout, mature, wilted };
   });
 
   // A single bare plate and crumbs mark a meal, not an inexhaustible tortilla.
@@ -67,11 +85,15 @@ export function buildProperty({ world, group, shape, tube, wood, iron, gold }) {
       bed.visible = s.cache > 0;
       crumbs.visible = s.ate;
       returned.visible = s.phase === "day" && s.ammoGift;
-      seeds.forEach(({plot, damp, cracks}, i) => {
-        plot.visible = i < s.seeds;
-        const fresh = s.planted[i] === s.day;
-        damp.visible = fresh;
-        cracks.visible = !fresh;
+      seeds.forEach(({plot, damp, cracks, sprout, mature, wilted}, i) => {
+        const crop=s.cropPlots[i];
+        plot.visible=!!crop;
+        const fresh=crop?.stage==="seed"&&crop.planted===s.day || crop?.stage==="sprout"&&crop.watered;
+        damp.visible=!!fresh;
+        cracks.visible=!fresh;
+        sprout.visible=crop?.stage==="sprout";
+        mature.visible=crop?.stage==="ripe";
+        wilted.visible=crop?.stage==="wilted";
       });
     },
   };

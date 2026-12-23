@@ -29,6 +29,8 @@
     #controls summary{cursor:pointer}
     footer::before{content:attr(data-speaker);display:block;font:700 10px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#e1ae75;margin-bottom:3px}
     #cue{position:fixed;top:6%;left:50%;transform:translateX(-50%);font:600 12px system-ui;color:#e8c69b;text-shadow:0 2px 5px #000;background:#14120ed9;padding:7px 10px;border-radius:3px}
+    #cue{max-width:min(88vw,600px);text-align:center}
+    #daylight:not(:empty) ~ #cue{top:11%}
     aside:empty,footer:empty,#cue:empty{display:none}
     #interaction:has(aside[data-mode="cooking"]){bottom:4%;left:50%;width:min(72vw,390px);transform:translateX(-50%)}
     aside[data-mode="cooking"]{background:#21170de8;border-top:2px solid #b89565;text-align:center;font-size:clamp(13px,1.6vw,18px)}
@@ -51,7 +53,7 @@
     <output id="reload" aria-label="Recarga"></output>
     <span id="ammo"></span><i></i>
     <main>
-      <small>TRES DÍAS PARA SOBREVIVIR</small>
+      <small>TRES DÍAS PARA SOBREVIVIR · UNA COSECHA POR SALVAR</small>
       <h1>La última milpa</h1>
       <p>Quedan cinco mazorcas. Hay hambre en el pueblo. Nadie sabe cuándo volverán los hombres del camino.</p>
       <p><b>WASD</b> Caminar · <b>E</b> Usar · <b>Tab</b> Provisiones</p>

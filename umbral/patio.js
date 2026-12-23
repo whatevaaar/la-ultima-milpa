@@ -1,6 +1,7 @@
 import { pressureTick } from "./game/pressure.js";
 import { advanceTortilla, finishTortilla, stepTortilla, tortillaPrompt, tortillaResult, COOK_MIN } from "./game/tortilla.js";
 import { routineGoal, advanceRoutine } from "./game/routines.js";
+import { cropHeading, cropPrompt } from "./game/crops.js";
 import { daylightHUD, earlyHint } from "./game/ui.js";
 import { breakDoor, registerMark } from "./game/property-state.js";
 import { dayCharacter, needsKinAnswer, kinOutcome, harmCharacter, kinRevisit, kinRevisitLine, threatenCharacter, shareTestimony } from "./game/characters.js";
@@ -450,6 +451,7 @@ export function createGame(window, backend, effects) {
   const gave = () => state.gifts.includes(state.day);
   function syncScene() {
     const day = state.phase === "day",
+      socialDay=day&&!state.cropChapter,
       raid = state.phase === "raid", litDay=day||state.raidDaylight;
     if (raid && encounterDay !== state.day) beginEncounter();
     sky(litDay,state.light);
@@ -462,8 +464,8 @@ export function createGame(window, backend, effects) {
     lamp.visible = flame.visible = lampManual??!litDay;
     hand.visible = drawn;
     if(!day) carry(state,1,0,0,0);
-    const grieving=day&&state.day===2&&state.people.jacinta.alive&&["dead","wounded"].includes(state.kinOutcome);
-    const key=state.day+":"+state.phase;
+    const grieving=socialDay&&state.day===2&&state.people.jacinta.alive&&["dead","wounded"].includes(state.kinOutcome);
+    const key=state.day+":"+state.phase+":"+state.cropChapter;
     const sameScene=key===sceneKey;
     sceneKey=key;
     if(!sameScene){socialLineUntil=-1;mealUntil=-1;}
@@ -472,15 +474,15 @@ export function createGame(window, backend, effects) {
     const caller =
       state.phase === "night" && state.night !== "quiet" && !state.reply;
     jacinta.show(
-      day && (state.day === 1 || grieving) && state.people.jacinta.alive,
+      socialDay && (state.day === 1 || grieving) && state.people.jacinta.alive,
       state.phase === "night" && state.night === "water" && state.people.jacinta.alive,
       Boolean(state.reply),
       time,
     );
-    if(day && kinRevisit(state)){jacinta.show(true,false,false,time);jacinta.root.position.set(-2.8,0,1.9);}
+    if(socialDay && kinRevisit(state)){jacinta.show(true,false,false,time);jacinta.root.position.set(-2.8,0,1.9);}
     if(grieving)jacinta.root.position.set(-4.5,0,-3.4);
     if(sameScene&&oldJacinta&&jacinta.root.visible)jacinta.root.position.copy(oldJacinta);
-    guest = day && state.people[dayCharacter(state.day)].alive ? neighbors3D[state.day] :
+    guest = socialDay && state.people[dayCharacter(state.day)].alive ? neighbors3D[state.day] :
       caller && state.night === "watch" && state.people.tomas.alive ? neighbors3D[2] : null;
     for(const person of neighbors3D.slice(2)){
       person.body.visible=person===guest;
@@ -537,7 +539,7 @@ export function createGame(window, backend, effects) {
       }
       return atBed() ? ["wake","E · Dormir hasta el alba"] : ["",""];
     }
-    if(kinRevisit(state) && lookingAt(jacinta.root.position.x,jacinta.root.position.z))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
+    if(!state.cropChapter && kinRevisit(state) && lookingAt(jacinta.root.position.x,jacinta.root.position.z))return ["revisit",state.people.jacinta.memories.some(m=>m.event==="apology")?"":"H · Pedir perdón"];
     if (pos.z > 0) {
       if((Math.hypot(pos.x,pos.z-.6)<1.3 || state.barricade && pos.z<2.9) && lookingAt(0,0))
         return state.barricade?["unbar","E · Quitar las tablas"]:state.propertyState.doorDamaged?["repair","E · Recuperar tablas y reparar"]:["bar","E · Atrancar la puerta"];
@@ -549,7 +551,7 @@ export function createGame(window, backend, effects) {
         const cacheAction=state.cache?"recover":"hide";
         const cacheLabel=state.cache?"Recuperar maíz oculto":"Ocultar mazorca bajo la cama";
         const available=reason(state,cacheAction);
-        return ["sleep","E · Acostarse"+(available?"":"\nG · "+cacheLabel)];
+        return ["sleep",(state.cropChapter===1?"E · Dejar pasar la temporada":state.cropChapter===2?"E · Terminar la cosecha":"E · Acostarse")+(available?"":"\nG · "+cacheLabel)];
       }
       if (Math.hypot(pos.x + 1.15, pos.z - 2.47) < 1.65)
         return [
@@ -569,7 +571,7 @@ export function createGame(window, backend, effects) {
           state.well,
       ];
     const neighborPos=state.day===1?jacinta.root.position:guest?.body.position??{x:-2.8,z:-2.5};
-    if (neighborPos && state.people[dayCharacter(state.day)].alive && (
+    if (!state.cropChapter && neighborPos && state.people[dayCharacter(state.day)].alive && (
       lookingAt(neighborPos.x,neighborPos.z) ||
       (pos.x < -1.45 && Math.hypot(pos.x-neighborPos.x,pos.z-neighborPos.z)<1.8)
     ))
@@ -583,7 +585,7 @@ export function createGame(window, backend, effects) {
       lookingAt(3, -2.5) ||
       (pos.x > 1.45 && Math.hypot(pos.x - 3, pos.z + 2.5) < 1.85)
     )
-      return ["plant", "E · Sembrar · −1 maíz y agua"];
+      return cropPrompt(state);
     if (Math.hypot(pos.x, pos.z + 3.4) < 2.05)
       return [
         "pick",
@@ -607,7 +609,7 @@ export function createGame(window, backend, effects) {
       speak(speech.speaker,speech.line);
       if(!gave()&&!state.declined.includes(state.day))notice.textContent+="\nV · No tengo";
     }
-    cue.textContent=state.phase==="day" && state.light===0?"Sin luz para labores · descansa en la cama":earlyHint(state,time,action)||bodyCue(state);
+    cue.textContent=state.phase==="day" && state.light===0?"Sin luz para labores · descansa en la cama":(state.cropChapter&&time<10?(state.cropChapter===1?"Riega los brotes antes de dejar pasar la temporada":"Cosecha lo que sobrevivió"):earlyHint(state,time,action)||bodyCue(state));
   }
   function interact(code) {
     const action =
@@ -919,6 +921,8 @@ export function createGame(window, backend, effects) {
       lookingAt(a.x,a.z) && passage(boxes,[pos.x,pos.z],[a.x,a.z]));
   }
   function finishAfterDays(title,line){
+    if(state.cropChapter===2&&state.harvested)return finish("La nueva cosecha","Volviste a cortar maíz. La tierra todavía da algo.");
+    if(state.cropChapter===2&&!remaining(state))return finish("La tierra seca","La sequía no dejó nada para mañana.");
     if(state.meals<2)finish("Sin fuerzas","Sobreviviste a los hombres, pero ya no puedes sostener la casa.");
     else if(!remaining(state))finish("La tierra vacía","Comiste y sobreviviste. No queda nada para mañana.");
     else finish(title,line);
@@ -929,7 +933,7 @@ export function createGame(window, backend, effects) {
       finishAfterDays(title,line);
       return;
     }
-    if(state.phase==="day"){focus=false;syncScene();return;}
+    if(state.phase==="day"){focus=false;if(state.cropChapter){time=0;pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;}syncScene();return;}
     pos.set(0,1.58,4.1);player.yaw=0;player.pitch=-.065;
     focus=false;time=0;finalDelay=0;
     syncScene();
@@ -1177,7 +1181,7 @@ export function createGame(window, backend, effects) {
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
-      if(state.phase==="day"&&!state.resting){
+      if(state.phase==="day"&&!state.resting&&!state.cropChapter){
         const pressure=pressureTick(state,dt,seed,pos.z<-2.5);
         if(pressure==="warning"){fx.layer(420,-.8,.4,.65);fx.layer(1600,-.8,.16,.3);}
         if(pressure==="arrive"){
@@ -1206,7 +1210,7 @@ export function createGame(window, backend, effects) {
         else if(!drawn && visit.fired && actors.filter(a=>!a.dead).length===1 && nearbyVisitors().some(a=>a.wounded))notice.textContent="H · Dejarlo ir";
       } else {
         civilianThreat(dt);
-        if(state.phase==="day" && !kinRevisit(state)){
+        if(state.phase==="day" && !state.cropChapter && !kinRevisit(state)){
           for(const person of civilians()){
             const grieving=person.id==="jacinta"&&state.day===2&&["dead","wounded"].includes(state.kinOutcome);
             const talked=state.people.jacinta.memories.some(m=>m.event==="testimony"||m.event==="truth");
@@ -1223,7 +1227,7 @@ export function createGame(window, backend, effects) {
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
         cookingFrame(dt);
-        if(state.work){speak();notice.textContent=({pick:"Cortando la mazorca",plant:"Preparando el surco",draw:"Sacando agua",bar:"Atrancando la puerta",repair:"Reparando la puerta",hide:"Ocultando el maíz",alarm:"Colgando las latas",give:"Entregando maíz"}[state.work.action]||"Trabajando")+"… · Muévete para interrumpir";}
+        if(state.work){speak();notice.textContent=({pick:"Cortando la mazorca",plant:"Preparando el surco",waterCrop:"Regando los brotes",harvestCrop:"Cortando las mazorcas maduras",draw:"Sacando agua",bar:"Atrancando la puerta",repair:"Reparando la puerta",hide:"Ocultando el maíz",alarm:"Colgando las latas",give:"Entregando maíz"}[state.work.action]||"Trabajando")+"… · Muévete para interrumpir";}
         if(state.resting){speak();notice.textContent="Descansando hasta el oscurecer… · Muévete para levantarte";}
         if(time<socialLineUntil&&jacinta.root.visible&&Math.hypot(pos.x-jacinta.root.position.x,pos.z-jacinta.root.position.z)<4){
           speak("Jacinta",state.kinOutcome==="dead"?"¿Dónde lo dejaste, Tomás? Llévame.":"¿En qué casa está? Tengo que ir.");
@@ -1240,7 +1244,7 @@ export function createGame(window, backend, effects) {
     }
     $("#daylight").textContent=active?daylightHUD(state):"";
     status.hidden = !active || !keys.has("Tab");
-    if(!status.hidden)status.textContent=[state.phase==="day"?"Día "+state.day+" · "+daylightLabel(state.light)+" · "+clockLabel(state.light)+" de luz":"Noche "+state.day,"Maíz "+state.grain,"Agua "+state.water,"Siembra "+state.seeds,"Fuerzas "+Math.round(state.energy*100)+"%",state.nourished?"Ya comiste":"Ayunos "+state.hunger].join("\n");
+    if(!status.hidden)status.textContent=[state.phase==="day"?(cropHeading(state.cropChapter)||"Día "+state.day)+" · "+daylightLabel(state.light)+" · "+clockLabel(state.light)+" de luz":"Noche "+state.day,"Maíz "+state.grain,"Agua "+state.water,"Siembra "+state.seeds,"Fuerzas "+Math.round(state.energy*100)+"%",state.nourished?"Ya comiste":"Ayunos "+state.hunger].join("\n");
     $("span").hidden = !active || !drawn || !(time<ammoUntil || focus || !isWeaponReady(gun) || keys.has("Tab"));
     $("i").hidden = !active || !drawn;
     if (active && drawn) $("i").hidden = !isWeaponReady(gun);

@@ -3,6 +3,7 @@ import { startTortilla } from "./tortilla.js";
 import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
 import { DAYLIGHT, startDay, WORK_SECONDS } from "./clock.js";
+import { emptyPlots, cropReason, workCrop, openCropChapter, nextCropChapter } from "./crops.js";
 import { closeNutrition } from "./survival.js";
 export const neighbors = ["Jacinta", "Tomás", "Luz"];
 export function season(seed = 0) {
@@ -15,7 +16,7 @@ export function season(seed = 0) {
     field: 5,
     grain: 0,
     seeds: 0,
-    planted: [],
+    planted: [],cropPlots:emptyPlots(),cropChapter:0,harvested:0,
     raidLoss: null,
     ate: false,nourished:false,energy:1,work:null,resting:false,
     cooking:null,tortillas:[],
@@ -51,6 +52,7 @@ export function season(seed = 0) {
 }
 export function reason(s, a) {
   if (!Object.hasOwn(WORK_SECONDS,a)) return "";
+  if (["plant","waterCrop","harvestCrop"].includes(a))return s.light<=0?"Falta luz":cropReason(s,a);
   if (a === "draw" && s.water >= 3) return "La jarra está llena";
   if (a === "draw" && !s.well) return "Se secó el pozo";
   if (a === "eat" && s.nourished) return "Ya comiste hoy";
@@ -124,6 +126,10 @@ export function act(s, a) {
     s.cache--;
     return true;
   }
+  if (a === "sleep" && s.cropChapter) {
+    if(nextCropChapter(s)){resetCropDay(s);return true;}
+    s.phase="finished";s.resting=false;s.work=null;return true;
+  }
   if (a === "sleep") {
     closeNutrition(s);s.resting=false;s.work=null;s.light=0;
     if(s.hunger===3)s.phase="lost";
@@ -155,12 +161,7 @@ export function act(s, a) {
     giveFavor(s,dayCharacter(s.day));
     if(s.day===2)s.ammoGift=true;
   }
-  if (a === "plant") {
-    s.grain--;
-    s.water--;
-    s.seeds++;
-    s.planted.push(s.day);
-  }
+  if (["plant","waterCrop","harvestCrop"].includes(a))return workCrop(s,a);
   if (a === "eat") {
     s.grain--;
     s.water--;
@@ -182,8 +183,11 @@ export function beginDayEncounter(s){
  if(s.phase!=="day"||s.encounters.length>=s.day||s.cooking)return false;
  s.phase="raid";s.raidDaylight=true;s.raidLoss=null;return true;
 }
+function resetCropDay(s){
+ s.phase="day";s.light=DAYLIGHT;s.resting=false;s.work=null;s.ate=false;s.nourished=false;s.pressure=createPressure();
+}
 function nightAfterEncounter(s){
-  if(s.day===3){s.phase="finished";return;}
+  if(s.day===3){s.phase="finished";if(openCropChapter(s))resetCropDay(s);return;}
   s.phase="night";
   const event = (s.day + s.order) % 2 ? "water" : "watch";
   const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
@@ -193,7 +197,10 @@ function nightAfterEncounter(s){
 
 export function record(s) {
   const lines = [];
-  if (s.seeds)
+  if(s.harvested)lines.push("Cosechaste "+s.harvested+" mazorcas nuevas.");
+  if(s.cropPlots.some(p=>p?.stage==="wilted"))lines.push("La sequía secó parte de lo sembrado.");
+  if(s.cropChapter && s.seeds)lines.push("Dejaste mazorcas en pie.");
+  else if (s.seeds)
     lines.push(
       s.seeds === 1
         ? "Quedó una semilla bajo la tierra."
