@@ -38,7 +38,13 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
     assert.notEqual(advanceAttackCue(c, 0.8, visible, 1), "fire");
   assert.equal(advanceAttackCue(c, 0.3, true, 1), "fire");
 });
-import { season, act, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
+import { season, act as rawAct, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
+import { stepTortilla, advanceTortilla } from "./umbral/game/tortilla.js";
+function act(s,a){
+ const ok=rawAct(s,a);
+ if(ok&&a==="eat"){for(let i=0;i<3;i++)stepTortilla(s);advanceTortilla(s,2);stepTortilla(s);advanceTortilla(s,2);stepTortilla(s);}
+ return ok;
+}
 test("Cinco mazorcas y tres encuentros con una reserva que no se duplica", () => {
   const s = season();
   for (let i = 0; i < 3; i++) assert.ok(act(s, "pick"));
@@ -392,4 +398,15 @@ test("Atacar a una civil cierra favores posteriores; una mazorca no compra el pe
  assert.ok(!act(s,"give"));assert.equal(s.grain,2);
  s.day=3;s.gifts.push(3);s.phase="raid";
  assert.ok(!tributeOptions(s).includes("luz"));
+});
+
+test("La masa se paga una vez; cocinar ambos lados, retirar cruda o quemar cambia el resultado",()=>{
+ for(const [wait,result] of [[2,"cooked"],[.2,"raw"],[5,"burnt"]]){
+  const s=season();rawAct(s,"pick");assert.ok(rawAct(s,"eat"));assert.equal(s.grain,0);assert.equal(s.water,1);assert.equal(s.light,3);assert.equal(rawAct(s,"eat"),false);
+  for(let i=0;i<3;i++)stepTortilla(s);
+  advanceTortilla(s,wait);
+  if(s.cooking){stepTortilla(s);advanceTortilla(s,wait);stepTortilla(s);}
+  assert.equal(s.tortillas[0].result,result);assert.equal(s.meals,result==="burnt"?0:1);
+  assert.equal(s.cooking,null);assert.equal(s.grain,0);
+ }
 });

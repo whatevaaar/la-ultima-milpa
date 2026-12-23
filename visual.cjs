@@ -29,8 +29,10 @@ async function run() {
  if(document.querySelector('aside').textContent.includes('Entregar'))press('KeyE')
  }
  }
+ function cook(){if(!app.state.cooking)return;for(let i=0;i<3;i++)press('KeyE');tick(60);press('KeyE');tick(60);press('KeyE');app.player.yaw=0;app.player.pitch=-.065;}
  function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
+ if(step==='comal'){app.state.grain=1;app.pos.set(0,1.58,2.7);press('KeyE');for(let i=0;i<3;i++)press('KeyE');tick(60);}
  if(step==='puerta-rota'){
  app.pos.set(0,1.58,.8);app.player.yaw=0;press('KeyE');press('KeyN');
  for(let i=0;i<330 && app.state.barricade;i++)tick();
@@ -39,7 +41,7 @@ async function run() {
  if(step==='jacinta-duelo'){
  press('KeyN');press('KeyQ');tick(186);const a=app.actors[0];
  app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);app.player.pitch=Math.atan2(1.16-app.pos.y,Math.hypot(app.pos.x-a.x,app.pos.z-a.z));
- window.onmousedown({button:0});tick(35);app.pos.set(.32,1.58,.8);app.player.yaw=0;app.player.pitch=0;tick();
+ window.onmousedown({button:0});tick(35);press('KeyQ');app.pos.set(.32,1.58,.8);app.player.yaw=0;app.player.pitch=0;tick();
  }
  if(step==='reloj'){window.onkeydown({code:'Tab',preventDefault(){}});tick()}
  if(step==='primer-encuentro'){
@@ -67,7 +69,7 @@ async function run() {
  press('KeyS',51);press('KeyE');nightFixture();press('KeyW',27);app.player.pitch=-.18;tick(14)
  }
  if(step==='luz'){
- press('KeyE');press('KeyN');nightFixture();press('KeyE')
+ press('KeyE');cook();press('KeyN');nightFixture();press('KeyE')
  press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
@@ -90,7 +92,7 @@ async function run() {
  }
  if(step==='jarra-vacia'){
  app.player.yaw=0;app.player.pitch=-.065
- app.pos.set(-.45,1.58,2.47);press('KeyE');
+ app.pos.set(-.45,1.58,2.47);press('KeyE');cook();
  app.player.yaw=Math.atan2(app.pos.x+2.46,app.pos.z-2.47);app.player.pitch=-.32
  }
  if(step==='noche-sin-agua'){nightFixture();app.pos.set(0,1.58,.8);app.player.pitch=-.12}
@@ -150,7 +152,8 @@ async function run() {
     }
     async function newScene(name){
       const status=await page.evaluate(n=>window.capture(n),name);
-      if(name==="puerta-rota"){
+      if(name==="comal"){assert.match(await page.locator("aside").innerText(),/Voltear/);}
+      else if(name==="puerta-rota"){
         assert.ok(await page.evaluate(()=>window.capture("puerta-rota-recheck")).then(s=>!s.bar));
       }else if(name==="jacinta-duelo"){
         assert.equal(status.phase,"night");assert.match(await page.locator("aside").innerText(),/Decir la verdad/);
@@ -171,7 +174,7 @@ async function run() {
       assert.deepEqual(failures,[]);
       await page.screenshot({path:"frames/"+name+(process.env.WIDTH?"-"+process.env.WIDTH:"")+".png",timeout:90000});
     }
-    if(["barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
+    if(["comal","barricada","primer-encuentro","reloj","jacinta-duelo","puerta-rota"].includes(process.env.FRAME)){
       await newScene(process.env.FRAME);return;
     }
     for (const name of [
@@ -243,6 +246,7 @@ async function run() {
     await fresh(1);await newScene("reloj");
     await fresh(1);await newScene("jacinta-duelo");
     await fresh(1);await newScene("puerta-rota");
+    await fresh(1);await newScene("comal");
   } finally {
     await browser.close();
   }

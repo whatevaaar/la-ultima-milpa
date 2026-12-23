@@ -1,3 +1,4 @@
+import { startTortilla } from "./tortilla.js";
 import { createPropertyState, repairDoor } from "./property-state.js";
 import { createCharacters, dayCharacter, giveFavor, advancePeople, needsKinAnswer, answerKin, apologize } from "./characters.js";
 import { DAYLIGHT, startDay, spendDaylight } from "./clock.js";
@@ -25,6 +26,7 @@ export function season(seed = 0) {
     planted: [],
     raidLoss: null,
     ate: false,
+    cooking:null,tortillas:[],
     hunger: 0,
     gifts: [],
     light: DAYLIGHT,
@@ -114,7 +116,7 @@ export function act(s, a) {
     s.night = "";
     return true;
   }
-  if (s.phase !== "day") return false;
+  if (s.phase !== "day" || s.cooking) return false;
   if(a==="apology")return apologize(s);
   if(a==="decline" && !s.gifts.includes(s.day) && !s.declined.includes(s.day)){
     s.declined.push(s.day);
@@ -168,8 +170,7 @@ export function act(s, a) {
   if (a === "eat") {
     s.grain--;
     s.water--;
-    s.ate = true;
-    s.meals++;
+    s.cooking = startTortilla();
   }
   return true;
 }

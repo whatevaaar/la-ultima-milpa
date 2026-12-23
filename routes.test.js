@@ -76,6 +76,13 @@ async function raid(seed) {
   g.press("KeyQ");
   return g;
 }
+function completeTortilla(g){
+  if(!g.state.cooking)return;
+  for(let i=0;i<3;i++)g.press("KeyE");
+  g.tick(60);g.press("KeyE");g.tick(60);g.press("KeyE");
+  // Tests continue the previously selected route; cooking changes the view.
+  g.player.yaw=0;g.player.pitch=-.065;
+}
 function bargain(g){
   g.press("KeyW",34);
   for(let i=0;i<350 && g.state.phase==="raid";i++){
@@ -87,6 +94,7 @@ function bargain(g){
   }
 }
 function nightlyFixture(g){
+  completeTortilla(g);
   // Resolve a real encounter by paying one ear added only to the fixture.
   // The test is about the next scene, not the resource economy.
   g.state.grain++;
@@ -275,7 +283,7 @@ test("El segundo visitante activa las latas una sola vez mientras te ocultas", a
   g.press("KeyW", 48);
   g.press("KeyE");
   g.press("KeyS", 37);
-  g.press("KeyE");
+  g.press("KeyE");completeTortilla(g);
   nightlyFixture(g);
   g.press("KeyW", 23);
   g.press("KeyE");
@@ -477,7 +485,7 @@ test("Misma semilla: la siembra deja huella húmeda y Jacinta recuerda el maíz"
   favor.player.yaw = 0;
   for (const g of [garden, favor]) {
     g.press("KeyS", 38);
-    g.press("KeyE");
+    g.press("KeyE");completeTortilla(g);
     assert.ok(g.state.ate);
     assert.ok(g.world.getObjectByName("Restos de tortilla").visible);
     nightlyFixture(g);
@@ -509,7 +517,7 @@ test("Una partida real de tres días no termina pagando el primer encuentro",asy
   const g=await session(5);
   g.press("KeyW",47);
   for(let i=0;i<3;i++)g.press("KeyE");
-  g.press("KeyS",36);g.press("KeyE");g.press("KeyN");
+  g.press("KeyS",36);g.press("KeyE");completeTortilla(g);g.press("KeyN");
   assert.equal(g.state.phase,"raid");
   assert.equal(g.actors.filter(a=>!a.dead).length,1);
   g.press("KeyN");g.press("KeyE");
@@ -672,13 +680,13 @@ function aimedFight(g){
 test("Tres jornadas pacíficas: comer dos veces, pagar tres veces, perder la cosecha",async()=>{
   const g=await session(1);
   g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
-  g.press("KeyS",37);g.press("KeyE");
+  g.press("KeyS",37);g.press("KeyE");completeTortilla(g);
   for(let day=1;day<=3;day++){
     g.press("KeyN");bargain(g);
     if(day===3)break;
     assert.equal(g.state.phase,"night");
     g.press("KeyN");
-    if(day===1){g.press("KeyW",10);g.press("KeyE");}
+    if(day===1){g.press("KeyW",10);g.press("KeyE");completeTortilla(g);}
   }
   assert.deepEqual(g.state.encounters,["trade","trade","trade"]);
   assert.equal(g.state.meals,2);
@@ -691,7 +699,7 @@ test("Mismo mundo: matar al primer visitante cambia el segundo encuentro",async(
  const peaceful=await session(1),violent=await session(1);
  for(const g of [peaceful,violent]){
    g.press("KeyW",48);for(let i=0;i<3;i++)g.press("KeyE");
-   g.press("KeyS",37);g.press("KeyE");g.press("KeyN");
+   g.press("KeyS",37);g.press("KeyE");completeTortilla(g);g.press("KeyN");
  }
  bargain(peaceful);
  aimedFight(violent);
@@ -708,10 +716,10 @@ test("Mismo mundo: matar al primer visitante cambia el segundo encuentro",async(
 test("Una ruta sin disparos conserva la semilla de mañana ocultando una reserva",async()=>{
  const g=await session(1);
  g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);g.press("KeyN");bargain(g);
  g.press("KeyN");
  g.press("KeyW",48);g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);g.press("KeyN");bargain(g);
  g.press("KeyN");
  g.press("KeyA",5);g.press("KeyE"); // bed
  assert.equal(g.state.cache,1);
@@ -726,9 +734,9 @@ test("Una ruta sin disparos conserva la semilla de mañana ocultando una reserva
 test("Una ruta mixta puede salvar la casa por la mediación de Luz",async()=>{
  const g=await session(1);
  g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
- g.press("KeyS",37);g.press("KeyE");g.press("KeyN");aimedFight(g);
+ g.press("KeyS",37);g.press("KeyE");completeTortilla(g);g.press("KeyN");aimedFight(g);
  assert.equal(g.state.phase,"night");
- g.press("KeyN");g.press("KeyW",10);g.press("KeyE");
+ g.press("KeyN");g.press("KeyW",10);g.press("KeyE");completeTortilla(g);
  g.press("KeyN");bargain(g);
  assert.equal(g.state.phase,"night");
  g.press("KeyN");
@@ -855,4 +863,12 @@ test("El arma permanece enfundada al empezar una redada y R no la saca",async()=
  g.shoot();assert.equal(g.gun.loaded,2);
  g.press("KeyQ");assert.ok(g.hand.visible);
  g.press("KeyQ");assert.ok(!g.hand.visible);
+});
+
+test("Preparar tortilla en el comal requiere acciones manuales y no admite movimiento durante la masa",async()=>{
+ const g=await session(1);g.press("KeyW",48);g.press("KeyE");g.press("KeyS",37);g.press("KeyE");
+ assert.equal(g.state.cooking.stage,"press");assert.ok(g.world.getObjectByName("Masa").visible);assert.equal(g.state.ate,false);
+ const before=g.pos.clone();g.press("KeyW",30);assert.equal(g.pos.z,before.z);
+ completeTortilla(g);assert.equal(g.state.tortillas[0].result,"cooked");assert.ok(g.state.ate);
+ assert.ok(!g.world.getObjectByName("Masa").visible);
 });

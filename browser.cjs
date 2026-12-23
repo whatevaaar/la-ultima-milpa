@@ -47,9 +47,14 @@ async function smoke() {
     await walkUntil("w", "Cortar");
     await page.keyboard.press("e");
     await page.keyboard.press("e");
-    await walkUntil("s", "Hacer tortillas");
+    await walkUntil("s", "Preparar tortilla");
     await page.keyboard.press("e");
-    await page.getByText(/Ya comiste hoy/).waitFor();
+    for(let i=0;i<3;i++)await page.keyboard.press("e");
+    await page.getByText(/Se está dorando/).waitFor();
+    await page.keyboard.press("e");
+    await page.getByText(/Se está dorando/).waitFor();
+    await page.keyboard.press("e");
+    await page.getByText(/Tortilla cocida/).waitFor();
     await page.keyboard.press("n");
     await page.locator("footer[data-speaker=\"Hombre del patio\"]").waitFor();
     await page.screenshot({ path: "raid.jpg" });

@@ -1,3 +1,4 @@
+import { advanceTortilla, finishTortilla, stepTortilla, tortillaPrompt, tortillaResult, COOK_MIN } from "./game/tortilla.js";
 import { routineGoal, advanceRoutine } from "./game/routines.js";
 import { daylightHUD, earlyHint } from "./game/ui.js";
 import { breakDoor, registerMark } from "./game/property-state.js";
@@ -164,6 +165,12 @@ export function createGame(window, backend, effects) {
   // Low clay rim: reads as an empty vessel under both daylight and the quinqué.
   shape(world, 0x9a5839, -1.15, .963, 2.47, .168, .168, .168,
     new M.TorusGeometry(1, .09, 5, 12)).rotation.x = Math.PI / 2;
+  const comal=group(world,-1.15,.95,2.47);
+  comal.name="Comal";
+  shape(comal,0x41352b,0,.025,0,.27,.045,.27,tube);
+  const dough=shape(comal,0xe1bc82,0,.06,0,.18,.015,.18,tube);
+  dough.name="Masa";
+  dough.material=dough.material.clone();dough.visible=false;
   const lamp = new M.PointLight(0xff963e, 12, 7);
   lamp.position.set(-1.57, 1.29, 2.28);
   world.add(lamp);
@@ -401,7 +408,28 @@ export function createGame(window, backend, effects) {
     call = "HOMBRE · " + place + " — " + line;
     callUntil = time + 1.9;
   }
-  let ammoUntil = 0;
+  let ammoUntil = 0, mealUntil=-1;
+  function cookFeedback(result){
+    if(!result)return;
+    if(["cooked","raw","burnt","abandoned"].includes(result)){
+      mealUntil=time+4;property.update(state);dough.visible=false;
+      fx.layer(result==="burnt"?1800:560,0,.2,.35);
+    }else fx.layer(result==="flip"?1100:750,-.2,.17,.13);
+  }
+  function cookingFrame(dt){
+    if(state.cooking){
+      if(advanceTortilla(state,dt))cookFeedback("burnt");
+      else {
+        const c=state.cooking;
+        dough.visible=true;
+        const scale=c.stage==="press"?.10+c.presses*.032:.196;
+        dough.scale.set(scale,c.stage==="press"?.04-c.presses*.009:.012,scale);
+        dough.material.color.set(c.elapsed>3.2?0x9a5b2f:c.elapsed>=COOK_MIN?0xc89252:0xe9d0a1);
+        notice.textContent=tortillaPrompt(c);
+      }
+    }
+    if(!state.cooking&&time<mealUntil)cue.textContent=tortillaResult(state.tortillas.at(-1)?.result);
+  }
   const status = $("header");
   const neighbor = () => neighbors[state.day - 1];
   const gave = () => state.gifts.includes(state.day);
@@ -500,7 +528,7 @@ export function createGame(window, backend, effects) {
           "eat",
           state.ate
             ? "Ya comiste hoy"
-            : "E · Hacer tortillas y comer · −1 maíz y agua",
+            : "E · Preparar tortilla · −1 maíz y agua",
         ];
       return ["",""];
     }
@@ -564,6 +592,7 @@ export function createGame(window, backend, effects) {
           ? station()[0]
           : code==="KeyV" && state.phase==="day" && station()[0]==="give" ? "decline" : "";
     if (!act(state, action)) return;
+    if(action==="eat"){player.yaw=Math.atan2(pos.x+1.15,pos.z-2.47);player.pitch=-.6;dough.visible=true;}
     if (action === "draw") fx.layer(1650, 0, 0.24, 0.78);
     else if (action === "sleep" && state.night && state.night !== "quiet")
       fx.layer(275, -0.28, 0.66, 0.37);
@@ -652,7 +681,7 @@ export function createGame(window, backend, effects) {
       firstMotion = false;
       if (Math.hypot(e.movementX, e.movementY) > 90) return;
     }
-    if (active)
+    if (active && !state.cooking)
       applyLookDelta(
         player,
         gun,
@@ -666,6 +695,11 @@ export function createGame(window, backend, effects) {
     if (active && e.code === "Tab") e.preventDefault?.();
     if (!active || e.repeat) return;
     keys.add(e.code);
+    if(state.cooking){
+      if(e.code==="KeyE"){cookFeedback(stepTortilla(state));return;}
+      if(e.code==="KeyQ"){finishTortilla(state,"abandoned");cookFeedback("abandoned");}
+      else return;
+    }
     if (e.code === "KeyQ" && isWeaponReady(gun)) {
       drawn=!drawn;focus=false;hand.visible=drawn;ammoUntil=time+2;
       if(state.phase==="raid" && !drawn) encounterAction("lower");
@@ -1089,7 +1123,7 @@ export function createGame(window, backend, effects) {
       camera.updateProjectionMatrix();
 
       phase += dt * 3;
-      walk(dt);
+      if(!state.cooking)walk(dt);
       updateReload(gun, dt, eventSound);
       kick *= Math.exp(-dt * T.RECOIL_RECOVER);
       side *= Math.exp(-dt * T.RECOIL_RECOVER);
@@ -1123,6 +1157,7 @@ export function createGame(window, backend, effects) {
         if(state.people.jacinta.alive)jacinta.update(time,dt,pos);
         if(guest && state.people[state.phase==="night"?"tomas":dayCharacter(state.day)].alive) greet(guest,dt,pos,state.phase==="day" && gave());
         dayFrame(dt);
+        cookingFrame(dt);
         if(drawn){
           animateGun(dt);
           notice.textContent=isWeaponReady(gun)?"Q · Guardar el arma":"";
