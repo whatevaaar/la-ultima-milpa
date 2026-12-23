@@ -109,6 +109,36 @@
       padding: 14vh 6vw;
       overflow: auto;
     }
+    #settings {
+      font: 14px Georgia;
+      margin: 12px 0;
+    }
+    input {
+      width: 85px;
+      accent-color: #efb361;
+    }
+    select {
+      background: #221b13;
+      color: ivory;
+    }
+    @media (max-width: 850px) {
+      header {
+        font-size: 12px;
+        white-space: normal;
+        text-align: center;
+      }
+      aside {
+        top: 15%;
+      }
+      aside,
+      footer {
+        font-size: 15px;
+      }
+      main {
+        padding: 5vh 5vw;
+        font-size: 15px;
+      }
+    }
   </style>
   <body>
     <header hidden></header>
@@ -125,8 +155,27 @@
       <p>
         WASD · Caminar　 Ratón · Mirar　 E · Usar de cerca　 N · Anochecer en
         casa<br />
-        Redada · Clic para disparar　 R · Tambor　 → ↓ ↑ · Cargar　 F · Quinqué
+        Ctrl · Agacharse　 Shift · Correr　 Clic derecho · Apuntar<br />Clic ·
+        Disparar　 R · Tambor　 → ↓ ↑ · Cargar　 F · Quinqué
       </p>
+      <div id="settings">
+        <label
+          >Volumen
+          <input type="range" min="0" max="1" step=".05" value=".6" id="volume"
+        /></label>
+        <label
+          >Sensibilidad
+          <input type="range" min=".25" max="2" step=".05" value="1" id="sense"
+        /></label>
+        <label
+          >Resolución
+          <select id="quality">
+            <option>960</option>
+            <option selected>1280</option>
+            <option>1920</option>
+          </select></label
+        >
+      </div>
       <button disabled>PREPARANDO EL PATIO</button>
     </main>
     <script>

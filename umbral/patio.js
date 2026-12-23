@@ -12,11 +12,10 @@ import {
   RELOAD_BINDINGS,
 } from "./game/reload.js";
 import { applyLookDelta, movementSpeed } from "./game/controls.js";
-import {
-  breathingSway,
-  createAttackCue,
-  advanceAttackCue,
-} from "./game/feel.js";
+import { breathingSway } from "./game/feel.js";
+import { blocked, patrol, advance, offer, randomStream } from "./game/raid.js";
+import { landscape } from "./audio.js";
+import { furnish, batchHouse } from "./home.js";
 import { T } from "./config/constants.js";
 const $ = (s) => document.querySelector(s),
   button = $("button"),
@@ -31,12 +30,24 @@ document.body.append(renderer.domElement);
 world.add(camera);
 world.background = new M.Color(0x233455);
 world.fog = new M.FogExp2(0x243554, 0.038);
+const seed =
+  Number(
+    new URLSearchParams(location.search).get("seed") ??
+      crypto.getRandomValues(new Uint32Array(1))[0],
+  ) >>> 0;
+const roll = randomStream(seed ^ 317);
+const flash = new M.PointLight(0xffa559, 0, 6);
+camera.add(flash);
+let fx,
+  noiseTime = -1,
+  focus = false,
+  foot = 0;
 function resize() {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(
-    Math.min(innerWidth, 1280),
-    Math.min(innerWidth, 1280) / camera.aspect,
+    Math.min(innerWidth, Number($("#quality").value)),
+    Math.min(innerWidth, Number($("#quality").value)) / camera.aspect,
     false,
   );
 }
@@ -47,7 +58,8 @@ const ink = sin(
     .mul(94)
     .add(positionWorld.y.mul(112))
     .add(positionWorld.z.mul(88))
-    .add(sin(positionWorld.y.mul(26))),
+    .add(sin(positionWorld.y.mul(26)))
+    .add(sin(positionWorld.z.mul(11).add(positionWorld.x.mul(19))).mul(2.5)),
 ).smoothstep(0.52, 0.7);
 const materials = new Map(),
   cube = new M.BoxGeometry(),
@@ -56,7 +68,7 @@ function shape(parent, color, x, y, z, w, h, d, geo = cube) {
   if (!materials.has(color)) {
     const mat = new M.MeshStandardNodeMaterial({ color });
     mat.colorNode = M.ColorManagement.enabled
-      ? float(1).sub(ink.mul(0.38)).mul(rgb(color))
+      ? float(1).sub(ink.mul(0.26)).mul(rgb(color))
       : null;
     materials.set(color, mat);
   }
@@ -90,7 +102,7 @@ for (const side of [-1, 1]) {
   wall(adobe, side * 4.6, 0.65, -5, 5, 1.3, 0.5);
   for (let j = 0; j < 6; j++) shape(world, wood, side * 2, 3, j, 4, 0.28, 0.24);
 }
-wall(adobe, 0, 1.6, 5.4, 8, 3.2, 0.3);
+
 wall(wood, 0, 2.85, 0, 8, 0.6, 0.55);
 shape(world, wood, 0, 3.2, 2.6, 8, 0.15, 5.5);
 for (let j = 0; j < 6; j++)
@@ -119,18 +131,33 @@ light.position.set(5, 6, -8);
 world.add(light);
 const moon = shape(world, 0xffffff, 5, 6, -24, 1, 1, 1, new M.SphereGeometry());
 moon.material = new M.MeshBasicMaterial({ color: 0xfff5d1, fog: false });
-for (let i = -7; i <= 7; i++)
-  shape(
-    world,
-    0x292640,
-    i * 5,
-    0,
-    -26,
-    7,
-    6 + Math.sin(i * 4) * 3,
-    6,
-    new M.ConeGeometry(1, 1, 6),
+// Broken ridgelines at two depths, shared by day and night.
+for (let j = 0; j < 2; j++) {
+  const ridge = new M.Shape();
+  ridge.moveTo(-55, -4);
+  for (let i = -110; i <= 110; i++) {
+    const x = i * 0.5;
+    const y =
+      3.7 +
+      j * 2 +
+      Math.sin(x * 0.56 + j) * 1.43 +
+      Math.sin(x * 1.27) * 0.59 +
+      Math.sin(i * 8.3) * 0.22;
+    ridge.lineTo(x, y);
+  }
+  ridge.lineTo(55, -4);
+  ridge.closePath();
+  const mountains = new M.Mesh(
+    new M.ShapeGeometry(ridge),
+    new M.MeshBasicMaterial({
+      color: j ? 0x786161 : 0x463c48,
+      side: M.DoubleSide,
+    }),
   );
+  mountains.position.z = -20 - j * 8;
+  world.add(mountains);
+}
+moon.position.y = 8.4;
 for (const x of [-1.68, -1.46])
   shape(world, iron, x, 1.22, 2.28, 0.016, 0.48, 0.02);
 shape(world, iron, -1.57, 0.99, 2.28, 0.12, 0.14, 0.12, tube);
@@ -249,12 +276,24 @@ const rounds = gun.chambers.map((_, i) =>
   ),
 );
 rounds.forEach((o) => (o.rotation.x = Math.PI / 2));
+furnish({ world, shape, wall, tube, wood, iron, visitor });
+const actors = patrol(seed);
+for (const [i, a] of actors.entries()) {
+  a.body = i ? visitor.clone() : visitor;
+  if (i) {
+    world.add(a.body);
+    a.body.children[4].material = new M.MeshStandardMaterial({
+      color: 0x655440,
+    });
+  }
+  a.weapon = a.body.children[visitor.children.indexOf(pistol)];
+}
 const keys = new Set(),
   player = { yaw: 0, pitch: -0.065 },
   pos = camera.position,
-  ray = new M.Raycaster(),
-  cue = createAttackCue();
+  ray = new M.Raycaster();
 pos.set(0, 1.58, 4.1);
+batchHouse(M, world, cube, new Set([...ears, ...plots, meal, flame, moon]));
 world.updateMatrixWorld(true);
 const boxes = solid.map((o) =>
   new M.Box3().setFromObject(o).expandByScalar(0.23),
@@ -301,6 +340,13 @@ function syncScene() {
   hand.visible = pistol.visible = raid;
   visitor.visible = day || raid;
   visitor.position.set(day ? -2.8 : 0.25, 0, day ? -2.5 : -8);
+  for (const a of actors) {
+    if (a.body !== visitor) a.body.visible = raid;
+    if (raid) {
+      a.body.position.set(a.x, 0, a.z);
+      a.weapon.visible = true;
+    }
+  }
   coat.material = day ? colors[state.day - 1] : darkCoat;
   ears.forEach((ear, i) => (ear.visible = i < state.field));
   plots.forEach((plot, i) => (plot.visible = i < state.seeds));
@@ -415,12 +461,12 @@ function sound(hz, duration = 0.12, power = 0.07) {
   osc.frequency.exponentialRampToValueAtTime(32, now + duration);
   gain.gain.value = power;
   gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-  osc.connect(gain).connect(audio.destination);
+  osc.connect(gain).connect(fx.out);
   osc.start();
   osc.stop(now + duration);
 }
 function eventSound(e) {
-  if (e === "fired") sound(780, 0.48, 0.4);
+  if (e === "fired") sound(180, 0.22, 0.18);
   else sound(e === "stepRejected" ? 90 : 480, 0.085);
 }
 function finish(title, line) {
@@ -428,6 +474,7 @@ function finish(title, line) {
   active = false;
   document.exitPointerLock();
   menu.hidden = false;
+  $("#settings").hidden = true;
   $("h1").textContent = title;
   $("p").textContent = line;
   $("small").textContent = "LA ÚLTIMA MILPA　 /　 DÍA " + state.day;
@@ -448,19 +495,31 @@ function finish(title, line) {
 function enter() {
   if (ended) return location.reload();
   audio ??= new AudioContext();
+  fx ??= landscape(audio);
   audio.resume();
+  resize();
   document.body.requestPointerLock();
 }
 document.onpointerlockchange = () => {
   active = !!document.pointerLockElement;
   keys.clear();
+  focus = false;
+  if (!active) audio?.suspend();
   menu.hidden = active;
+  $("#settings").hidden = ended;
   if (!active && !ended) button.textContent = "VOLVER";
 };
 document.onpointerlockerror = () =>
   (button.textContent = "INTENTA DE NUEVO EN PANTALLA COMPLETA");
 onmousemove = (e) => {
-  if (active) applyLookDelta(player, gun, e.movementX, e.movementY, 1);
+  if (active)
+    applyLookDelta(
+      player,
+      gun,
+      e.movementX,
+      e.movementY,
+      Number($("#sense").value) * (focus ? 0.55 : 1),
+    );
 };
 onkeyup = (e) => keys.delete(e.code);
 onkeydown = (e) => {
@@ -470,6 +529,11 @@ onkeydown = (e) => {
   if (e.code === "KeyE" && !angry) {
     const line = settle(state);
     if (line) finish("El camino", line);
+    else
+      finish(
+        "La deuda",
+        "Mostraste las manos vacías. Se llevaron el revólver en prenda.",
+      );
     return;
   }
   if (e.code === "KeyF") flame.visible = lamp.visible = !lamp.visible;
@@ -493,19 +557,37 @@ function aim() {
     "px)";
   ray.setFromCamera({ x, y }, camera);
 }
+onmouseup = (e) => {
+  if (e.button === 2) focus = false;
+};
 oncontextmenu = (e) => e.preventDefault();
 onmousedown = (e) => {
   if (!active || state.phase !== "raid") return;
-  if (e.button === 2) return cancelReload(gun, eventSound);
+  if (e.button === 2) {
+    if (!isWeaponReady(gun)) cancelReload(gun, eventSound);
+    else focus = true;
+    return;
+  }
   if (e.button !== 0 || fireRound(gun, eventSound) !== "fired") return;
   aim();
   angry = true;
-  const hit = ray.intersectObjects([...solid, visitor])[0];
+  noiseTime = time + 1.3;
+  blast(0);
+  const live = actors.filter((a) => !a.dead);
+  const hit = ray.intersectObjects([...solid, ...live.map((a) => a.body)])[0];
   kick += T.RECOIL_PITCH;
-  side += (Math.random() * 2 - 1) * T.RECOIL_YAW;
-  if (hit?.object.parent === visitor) {
-    visitor.rotation.z = 1.54;
-    finish("El silencio", "Jacinta reconoció el sombrero. Era su hermano.");
+  side += (roll() * 2 - 1) * T.RECOIL_YAW;
+  const target = live.find((a) => hit?.object.parent === a.body);
+  if (target) {
+    target.dead = true;
+    target.body.rotation.z = 1.54;
+    if (live.length === 1)
+      finish(
+        "El silencio",
+        state.gifts.includes(1)
+          ? "Jacinta vino por su hermano. Dejó las tortillas en el suelo."
+          : "Al alba nadie quiso venir por los cuerpos.",
+      );
   }
 };
 function walk(dt) {
@@ -518,70 +600,105 @@ function walk(dt) {
   delta
     .normalize()
     .applyAxisAngle(new M.Vector3(0, 1, 0), player.yaw)
-    .multiplyScalar(dt * movementSpeed(gun, "mobile", false));
+    .multiplyScalar(
+      dt *
+        movementSpeed(gun, "mobile", keys.has("ShiftLeft") && !focus) *
+        (keys.has("ControlLeft") ? 0.45 : focus ? 0.62 : 1),
+    );
   for (const axis of ["x", "z"]) {
     const old = pos[axis];
     pos[axis] += delta[axis];
     if (
       Math.abs(pos.x) > 6 ||
       pos.z < -8 ||
-      pos.z > 5 ||
-      boxes.some((box) => box.containsPoint(pos))
+      pos.z > (state.phase === "raid" ? 8 : 5) ||
+      boxes.some((box) => blocked(box, pos))
     )
       pos[axis] = old;
+    foot += Math.abs(pos[axis] - old);
+    if (foot > 1.55) {
+      foot = 0;
+      fx.layer(pos.z > 0 ? 370 : 750, 0, 0.16, 0.17);
+      if (keys.has("ShiftLeft")) noiseTime = time + 0.45;
+    }
   }
 }
 function threat(dt) {
-  const v = visitor.position,
-    dir = pos.clone().sub(v);
-  dir.y = 0;
-  visitor.rotation.y = Math.atan2(dir.x, dir.z);
-  const danger = angry || time > (state.gifts.includes(1) ? 12 : 7);
-  const origin = v.clone();
-  origin.y = 1.55;
-  ray.set(origin, dir.clone().normalize());
-  const clear =
-    (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > dir.length();
-  if (danger && dir.length() > 2 && clear)
-    v.addScaledVector(dir.normalize(), dt * 0.56);
-  if (danger && !clear && v.z < -1 && Math.abs(v.x) < 1.6) {
-    v.x *= 1 - dt * 2;
-    v.z += dt * 0.8;
-  }
-  const action = advanceAttackCue(
-    cue,
-    dt,
-    danger && clear,
-    lamp.visible ? 1.8 : 2.8,
-  );
-  pistol.rotation.x = cue.active ? 0 : 1.4;
-  if (action === "windup") sound(320);
-  if (action === "fire") {
-    sound(640, 0.4, 0.35);
-    hp--;
-    document.body.animate(
-      [{ boxShadow: "inset 0 0 12vw #ae2815" }, { boxShadow: "none" }],
-      450,
+  if (pos.z > 7.4)
+    return finish(
+      "Por la acequia",
+      angry
+        ? "Dejaste la casa entre los disparos."
+        : "Te fuiste sin encender otra luz. La casa quedó sola.",
     );
-    if (!hp)
-      return finish("La madrugada", "Oíste caer el quinqué. Después, nada.");
+  const hostile = angry || time > (state.gifts.includes(1) ? 12 : 7);
+  let aiming = false,
+    behind = false;
+  for (const a of actors) {
+    if (a.dead) continue;
+    const origin = new M.Vector3(a.x, 1.55, a.z);
+    const dir = pos.clone().sub(origin),
+      distance = dir.length();
+    ray.set(origin, dir.normalize());
+    const clear =
+      (ray.intersectObjects(solid)[0]?.distance ?? Infinity) > distance;
+    const visible = clear && (lamp.visible || distance < 5 || noiseTime > time);
+    const action = advance(a, dt, {
+      visible,
+      hostile,
+      heard: noiseTime > time,
+      lit: lamp.visible,
+    });
+    const pan = -dir.x * Math.cos(player.yaw) + dir.z * Math.sin(player.yaw);
+    if (action === "foot")
+      fx.layer(clear ? 820 : 295, pan, 0.65 / (distance + 1), 0.24);
+    if (action === "windup") fx.layer(3100, pan, 0.12, 0.23);
+    if (action === "fire") {
+      blast(pan);
+      hp--;
+      document.body.animate(
+        [{ background: "#83291caa" }, { background: "transparent" }],
+        350,
+      );
+      if (!hp)
+        return finish("La madrugada", "Oíste caer el quinqué. Después, nada.");
+    }
+    if (a.cue.active) {
+      aiming = true;
+      behind = a.z > pos.z;
+    }
+    const [x, z] = a.route[a.index];
+    a.body.position.set(a.x, 0.038 * Math.sin(a.step * 4), a.z);
+    a.body.rotation.y = visible
+      ? Math.atan2(dir.x, dir.z)
+      : Math.atan2(x - a.x, z - a.z);
+    a.weapon.rotation.x = a.cue.active ? 0 : 1.4;
   }
-  voice.textContent = danger
-    ? cue.active
-      ? "HOMBRE DEL PATIO  —  ¡Última vez!"
-      : ""
+  voice.textContent = aiming
+    ? behind
+      ? "VOZ · Detrás de la casa — ¡Al suelo!"
+      : "VOZ · En el patio — ¡Quieto!"
     : time < 3 && state.gifts.includes(1)
-      ? "JACINTA · Por la ventana  —  Viene por el maíz."
-      : "HOMBRE DEL PATIO  —  Deme maíz y me voy.";
+      ? actors.length > 1
+        ? "JACINTA — Son dos. Uno va por detrás."
+        : "JACINTA — Viene solo. Es mi hermano."
+      : hostile
+        ? "La acequia queda detrás de la casa."
+        : "HOMBRE DEL PATIO — Deme maíz y me voy.";
+}
+function blast(pan) {
+  fx.layer(4800, pan, 0.86, 0.21);
+  fx.layer(310, pan, 0.8, 0.88);
+  flash.intensity = 6;
 }
 function animateGun() {
   const open = gun.cylOpen;
   hand.position.set(
-    0.146 - 0.118 * open,
-    -0.137 + 0.063 * open,
+    (focus ? 0 : 0.146) - 0.118 * open,
+    (focus ? -0.081 : -0.137) + 0.063 * open,
     -0.34 + kick * 0.2,
   );
-  hand.rotation.set(kick, 0.24 - 0.56 * open, open * 0.16);
+  hand.rotation.set(kick, (focus ? 0 : 0.24) - 0.56 * open, open * 0.16);
   drum.position.x = -open * 0.094;
   drum.rotation.z = gun.cylAngle;
   rounds.forEach(
@@ -603,6 +720,13 @@ function frame(now) {
   last = now;
   if (active) {
     time += dt;
+    fx.update(time, Number($("#volume").value), state.phase !== "day");
+    flash.intensity *= Math.exp(-dt * 24);
+    pos.y += ((keys.has("ControlLeft") ? 0.88 : 1.58) - pos.y) * dt * 12;
+    focus = focus && isWeaponReady(gun);
+    camera.fov += ((focus ? 46 : 65) - camera.fov) * dt * 12;
+    camera.updateProjectionMatrix();
+
     phase += dt * 3;
     walk(dt);
     updateReload(gun, dt, eventSound);
@@ -616,9 +740,7 @@ function frame(now) {
     if (state.phase === "raid") {
       animateGun();
       if (!angry && isWeaponReady(gun))
-        notice.textContent = state.gifts.includes(3)
-          ? "E · Llamar a Luz"
-          : "E · Entregar maíz";
+        notice.textContent = "E · " + offer(state);
     } else dayFrame();
   }
   status.hidden = menu.hidden === false || state.phase === "raid";
@@ -636,6 +758,7 @@ function recover() {
     location.reload();
   } else {
     menu.hidden = false;
+    $("#settings").hidden = true;
     button.disabled = true;
     window.failed();
   }

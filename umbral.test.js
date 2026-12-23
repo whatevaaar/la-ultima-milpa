@@ -63,3 +63,63 @@ test("Sin comer se pierde y no hay cosecha instantánea", () => {
   assert.equal(s.phase, "lost");
   assert.equal(s.field, 4);
 });
+import { patrol, advance, offer } from "./umbral/game/raid.js";
+test("El mismo camino se reproduce y hay entradas por ambas puertas", () => {
+  const counts = new Set();
+  for (let i = 0; i < 40; i++) {
+    const list = patrol(i * 7101);
+    assert.deepEqual(list, patrol(i * 7101));
+    counts.add(list.length);
+    for (const a of list) {
+      let entered = false;
+      for (let tick = 0; tick < 1000; tick++) {
+        advance(a, 0.05, { visible: false });
+        if (a.z > 0 && a.z < 5.4 && Math.abs(a.x) < 4) entered = true;
+        if (Math.abs(a.z) < 0.2)
+          assert.ok(Math.abs(a.x) < 0.9 || Math.abs(a.x) > 4.2);
+        if (Math.abs(a.z - 5.4) < 0.2)
+          assert.ok(Math.abs(a.x) > 4.2 || Math.abs(a.x - 2.55) < 0.5);
+      }
+      assert.ok(entered);
+    }
+  }
+  assert.equal(counts.size, 2);
+});
+test("En la oscuridad el ruido despierta la búsqueda pero no autoriza un tiro a ciegas", () => {
+  const a = patrol(1)[0];
+  const seen = { visible: true, hostile: true, lit: true };
+  assert.equal(advance(a, 0.05, seen), "windup");
+  for (let i = 0; i < 45; i++)
+    assert.notEqual(
+      advance(a, 0.05, { ...seen, visible: false, heard: true }),
+      "fire",
+    );
+  assert.ok(a.alert);
+  assert.equal(advance(a, 0.05, seen), "windup");
+});
+test("Las manos vacías nunca ofrecen maíz y la semilla tiene un coste explícito", () => {
+  const s = { ...season(), phase: "raid", field: 0 };
+  assert.equal(offer(s), "Mostrar las manos vacías");
+  s.seeds = 1;
+  assert.match(offer(s), /semilla/);
+  assert.match(settle(s), /semilla/);
+  assert.equal(s.seeds, 0);
+});
+import { blocked } from "./umbral/game/raid.js";
+test("El dintel deja pasar, el baúl detiene incluso de pie", () => {
+  const door = {
+    min: { x: -1, y: 2.2, z: -0.35 },
+    max: { x: 1, y: 3, z: 0.35 },
+  };
+  for (const y of [0.88, 1.58]) {
+    const pos = { x: 0, y, z: 0 };
+    assert.equal(blocked(door, pos), false);
+    assert.equal(
+      blocked(
+        { min: { ...door.min, y: 0 }, max: { ...door.max, y: 1.2 } },
+        pos,
+      ),
+      true,
+    );
+  }
+});

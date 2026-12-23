@@ -7,3 +7,13 @@ Con Node 22 ejecuta `npm ci` y `npm run dev`. Abre http://127.0.0.1:5173/.
 Vercel publica únicamente dist/ tras `npm run build`. Three.js se empaqueta localmente.
 `npm test` cubre la recarga y la cobertura. CI también prueba el directorio publicado
 con Chromium, sin solicitudes a terceros y con un fallo de carga simulado.
+
+## La casa y la acequia
+
+Usa `/?seed=5` para repetir una redada con dos visitantes o `/?seed=1` para uno.
+El recorrido inicial depende de la semilla. La luz, el ruido y la cobertura cambian el encuentro.
+Ctrl agacha, Shift corre, el botón derecho apunta o cierra el tambor abierto.
+Durante la redada puedes huir por la salida trasera hasta la acequia. Esc permite ajustar sonido, sensibilidad y resolución.
+
+La prueba de navegador recorre los tres días con la semilla 5 y guarda day.jpg y raid.jpg para inspección.
+Los tests de simulación comprueban rutas, interrupción de puntería y opciones sin maíz.

@@ -1,0 +1,99 @@
+import { advanceAttackCue, createAttackCue } from "./feel.js";
+export function randomStream(seed) {
+  let value = seed >>> 0;
+  return () => {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 4294967296;
+  };
+}
+export function offer(s) {
+  if (s.gifts.includes(3)) return "Llamar a Luz";
+  if (s.grain) return "Entregar maíz";
+  if (s.field) return "Dejar que corten una mazorca";
+  if (s.seeds) return "Entregar la semilla enterrada";
+  return "Mostrar las manos vacías";
+}
+export function patrol(seed) {
+  const random = randomStream(seed);
+  const side = random() < 0.5 ? -1 : 1;
+  const routes = [
+    [
+      [side * 4, -8],
+      [side * 1.45, -6],
+      [side * 1.35, -3],
+      [0, -1],
+      [0, 2],
+      [0, 4],
+      [2.55, 4],
+      [2.55, 7],
+    ],
+    [
+      [-side * 5, -3],
+      [-side * 5, 6.5],
+      [2.55, 6.5],
+      [2.55, 4],
+      [0, 4],
+      [0, 1],
+      [0, -2],
+    ],
+  ];
+  return routes.slice(0, random() < 0.5 ? 1 : 2).map((route, i) => ({
+    route,
+    index: 1,
+    x: route[0][0],
+    z: route[0][1],
+    direction: 1,
+    step: 0,
+    delay: i * 2.5,
+    cue: createAttackCue(),
+    cooldown: 0,
+    dead: false,
+    alert: 0,
+  }));
+}
+// Only a visible target can be fired on. A sound keeps the search active.
+export function advance(a, dt, { visible, heard, hostile, lit }) {
+  if (a.dead) return "down";
+  a.delay -= dt;
+  if (a.delay > 0) return "wait";
+  a.alert = heard || visible ? 4 : Math.max(0, a.alert - dt);
+  a.cooldown = Math.max(0, a.cooldown - dt);
+  const signal = advanceAttackCue(
+    a.cue,
+    dt,
+    visible && hostile && !a.cooldown,
+    lit ? 1.65 : 2.45,
+  );
+  if (signal === "fire") {
+    a.cooldown = 2;
+    return signal;
+  }
+  if (a.cue.active) return signal;
+  const [x, z] = a.route[a.index],
+    distance = Math.hypot(x - a.x, z - a.z);
+  const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02));
+  if (distance > 0.03) {
+    a.x += ((x - a.x) * stride) / distance;
+    a.z += ((z - a.z) * stride) / distance;
+    a.step += stride;
+  } else {
+    if (a.index === a.route.length - 1 || a.index === 0) a.direction *= -1;
+    a.index += a.direction;
+  }
+  if (a.step > 0.72) {
+    a.step = 0;
+    return "foot";
+  }
+  return "walk";
+}
+
+// Bounds already include the player's horizontal radius.
+export function blocked(box, pos) {
+  return (
+    box.min.y < 1.8 &&
+    pos.x >= box.min.x &&
+    pos.x <= box.max.x &&
+    pos.z >= box.min.z &&
+    pos.z <= box.max.z
+  );
+}
