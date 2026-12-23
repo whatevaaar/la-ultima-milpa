@@ -26,11 +26,21 @@ export function landscape(ctx) {
     return filter;
   }
   const wind = layer(280, 0, 0.065);
+  let lastCall=-1, previous=0;
   return {
     out,
     layer,
     update(t, volume, night) {
       out.gain.setTargetAtTime(volume, ctx.currentTime, 0.04);
+      if(t<previous)lastCall=-1;
+      previous=t;
+      // Sparse, spatial sounds contrast with the silence of human encounters.
+      const beat=Math.floor(t/(night?5.3:8.7));
+      if(beat!==lastCall && t>2){
+        lastCall=beat;
+        const pan=Math.sin(beat*2.3)*.75;
+        layer(night?3900:2200,pan,night?.018:.025,night?.15:.28);
+      }
       wind.frequency.value =
         (night ? 190 : 350) + 100 * Math.sin(t * 0.71) + 46 * Math.sin(t * 2);
     },

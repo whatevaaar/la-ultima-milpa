@@ -1,4 +1,4 @@
-export function furnish({ world, shape, wall, tube, wood, iron }) {
+export function furnish({ world, shape, wall, tube, wood, iron, group }) {
   const box = (...args) => shape(world, ...args);
   // Rear exit with a lintel and a visible trail.
   wall(0xd7a577, -1.1, 1.6, 5.4, 5.8, 3.2, 0.3);
@@ -19,12 +19,16 @@ export function furnish({ world, shape, wall, tube, wood, iron }) {
       0.08,
       1.1,
     );
-  box(wood, -2.5, 1.76, 5.2, 0.89, 0.7, 0.07);
-  box(0xd2b378, -2.5, 1.76, 5.15, 0.77, 0.58, 0.04);
-  for (const x of [-2.63, -2.37]) {
-    box(iron, x, 1.69, 5.12, 0.19, 0.27, 0.025);
-    box(wood, x, 1.91, 5.12, 0.13, 0.14, 0.025);
+  box(wood,-2.5,1.76,5.2,.89,.7,.07);
+  const photo=group(world,-2.5,1.76,5.15);
+  photo.name="Fotografía familiar";
+  shape(photo,0xc7a979,0,0,0,.77,.58,.04);
+  for(const [x,y,scale] of [[-.20,-.03,1],[.10,-.035,.91],[.28,-.115,.54]]){
+    shape(photo,0x514139,x,y-.06,-.027,.19*scale,.26*scale,.019);
+    shape(photo,0x735b43,x,y+.12*scale,-.031,.12*scale,.13*scale,.023);
+    shape(photo,0x3d312a,x,y+.18*scale,-.035,.17*scale,.041,.025);
   }
+  shape(photo,0x896f53,0,-.22,-.026,.61,.015,.015);
   wall(wood, 1.98, 0.59, 1.85, 1.68, 1.18, 0.8);
   for (let i = 0; i < 3; i++)
     box(iron, 1.35 + i * 0.63, 0.6, 1.85, 0.065, 1.21, 0.83);
@@ -42,6 +46,7 @@ export function furnish({ world, shape, wall, tube, wood, iron }) {
   for (let i = 0; i < 3; i++)
     box(0x936138, 2 + i * 0.47, 0.34, 0.48, 0.45, 0.69, 0.21).rotation.x =
       -0.22;
+  return photo;
 }
 
 // Keep original transforms for collision and ray tests. Only render the batches.

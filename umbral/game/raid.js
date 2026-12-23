@@ -1,3 +1,4 @@
+import { tribute, tributeOptions } from "./harvest.js";
 import { advanceAttackCue, createAttackCue } from "./feel.js";
 export function randomStream(seed) {
   let value = seed >>> 0;
@@ -6,14 +7,16 @@ export function randomStream(seed) {
     return value / 4294967296;
   };
 }
-export function offer(s) {
-  if (s.gifts.includes(3)) return "Llamar a Luz";
-  if (s.grain) return "Entregar maíz";
-  if (s.field) return "Dejar que corten una mazorca";
-  if (s.seeds) return "Entregar la semilla enterrada";
-  return "Mostrar las manos vacías";
+export function offer(s){
+  const choices=tributeOptions(s), cost=tribute(s);
+  const labels=[];
+  if(choices.includes("luz"))labels.push("E · Llamar a Luz");
+  if(choices.includes("grain") && !choices.includes("luz"))labels.push("E · Entregar maíz ("+cost+")");
+  if(choices.includes("field"))labels.push("G · Dejar que corten "+(cost===1?"una mazorca":"dos mazorcas"));
+  labels.push("V · Negarse");
+  return labels.join("    ");
 }
-export function patrol(seed) {
+export function patrol(seed,count) {
   const random = randomStream(seed);
   const side = random() < 0.5 ? -1 : 1;
   const routes = [
@@ -37,7 +40,7 @@ export function patrol(seed) {
       [0, -2],
     ],
   ];
-  return routes.slice(0, random() < 0.5 ? 1 : 2).map((route, i) => ({
+  return routes.slice(0, count ?? (random() < 0.5 ? 1 : 2)).map((route, i) => ({
     route,
     index: 1,
     trail: [],
@@ -55,9 +58,18 @@ export function patrol(seed) {
     alert: 0,
   }));
 }
+// The same seed remains reproducible, but the player's history changes who
+// comes back and how much time they will give you.
+export function encounterPlan(s,seed){
+  const aggressive=s.violence>0 || s.shots>0 || s.encounters.includes("hide");
+  const count=s.day===1?1:s.day===2?(aggressive||seed%3===0?2:1):(aggressive?2:patrol(seed).length);
+  const routeSeed=s.day===2?(seed^0x9247):seed;
+  return {count,routeSeed,grace:s.day===1?9:s.day===2?8:7};
+}
 // Only a visible target can be fired on. A sound keeps the search active.
-export function advance(a, dt, { visible, heard, hostile, lit }) {
+export function advance(a, dt, { visible, heard, hostile, lit, hold }) {
   if (a.dead) return "down";
+  if(a.stagger>0){a.stagger-=dt;return "listen";}
   a.delay -= dt;
   if (a.delay > 0) return "wait";
   a.alert = heard || visible ? 4 : Math.max(0, a.alert - dt);
@@ -73,6 +85,7 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
     return signal;
   }
   if (a.cue.active) return signal;
+  if(hold)return "wait";
   if (a.inspect > 0) {
     a.inspect -= dt;
     if (a.watchDoor) {
@@ -84,7 +97,7 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
   }
   const [x, z] = a.trail[0] ?? a.route[a.index],
     distance = Math.hypot(x - a.x, z - a.z);
-  const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02));
+  const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02) * (a.wounded ? .55 : 1));
   if (distance > 0.03) {
     a.x += ((x - a.x) * stride) / distance;
     a.z += ((z - a.z) * stride) / distance;

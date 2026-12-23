@@ -66,7 +66,7 @@ export function buildProperty({ world, group, shape, tube, wood, iron, gold }) {
       water.position.y = .035 + s.water * .05;
       bed.visible = s.cache > 0;
       crumbs.visible = s.ate;
-      returned.visible = s.phase === "day" && s.gifts.includes(2);
+      returned.visible = s.phase === "day" && s.ammoGift;
       seeds.forEach(({plot, damp, cracks}, i) => {
         plot.visible = i < s.seeds;
         const fresh = s.planted[i] === s.day;

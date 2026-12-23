@@ -2,215 +2,48 @@
 <html lang="es">
   <meta charset="utf-8" /><title>La última milpa · El umbral</title>
   <style>
-    body {
-      margin: 0;
-      background: #100e15;
-      color: #ffecc5;
-      font:
-        19px Georgia,
-        serif;
-      text-shadow: 0 2px 5px black;
-      overflow: hidden;
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: -1;
-      image-rendering: pixelated;
-    }
-    main {
-      position: fixed;
-      inset: 0;
-      background: linear-gradient(90deg, #09080aeb, transparent 75%);
-      padding: 22vh 7vw;
-      line-height: 1.6;
-    }
-    h1 {
-      font: italic 7vw Georgia;
-      margin: 0.1em 0;
-    }
-    small,
-    button {
-      letter-spacing: 0.22em;
-      color: #efb361;
-      font: bold 14px monospace;
-    }
-    button {
-      background: #f6ce89;
-      color: #1f1411;
-      border: 0;
-      padding: 16px 26px;
-      cursor: pointer;
-    }
-    button:disabled {
-      opacity: 0.6;
-    }
-    footer,
-    aside {
-      position: fixed;
-      bottom: 5%;
-      width: 100%;
-      text-align: center;
-    }
-    aside {
-      bottom: auto;
-      top: 6%;
-    }
-    span {
-      position: fixed;
-      bottom: 4%;
-      right: 3%;
-      font: 18px monospace;
-    }
-    i {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      margin: -2px;
-      width: 4px;
-      height: 4px;
-      background: ivory;
-      box-shadow: 0 0 2px black;
-      border-radius: 50%;
-    }
-    header {
-      position: fixed;
-      top: 2%;
-      left: 50%;
-      transform: translateX(-50%);
-      white-space: nowrap;
-      font: 15px monospace;
-    }
-    header,
-    aside,
-    footer {
-      background: #130f0cc9;
-      padding: 8px 14px;
-      border-radius: 3px;
-      width: max-content;
-      max-width: 88vw;
-      left: 50%;
-      transform: translateX(-50%);
-    }
-    aside {
-      top: 10%;
-      color: #ffd88f;
-    }
-    footer {
-      bottom: 10%;
-    }
-    aside:empty,
-    footer:empty {
-      display: none;
-    }
-    main {
-      padding: 14vh 6vw;
-      overflow: auto;
-    }
-    #settings {
-      font: 14px Georgia;
-      margin: 12px 0;
-    }
-    input {
-      width: 85px;
-      accent-color: #efb361;
-    }
-    select {
-      background: #221b13;
-      color: ivory;
-    }
-    @media (max-width: 850px) {
-      header {
-        font-size: 12px;
-        white-space: normal;
-        text-align: center;
-      }
-      aside {
-        top: 15%;
-      }
-      aside,
-      footer {
-        font-size: 15px;
-      }
-      main {
-        padding: 5vh 5vw;
-        font-size: 15px;
-      }
-    }
-    body::after {
-      content: "";
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(
-        ellipse at center,
-        transparent 53%,
-        #130b0744 100%
-      );
-      z-index: -1;
-    }
-    header,
-    aside,
-    footer {
-      background: linear-gradient(
-        90deg,
-        transparent,
-        #140d09d9 9% 91%,
-        transparent
-      );
-      padding: 7px 25px;
-      border-radius: 0;
-    }
-    header {
-      font: clamp(11px, 1.05vw, 16px) monospace;
-      white-space: pre-wrap;
-      letter-spacing: 0.025em;
-    }
-    aside {
-      top: 11%;
-      font-size: clamp(14px, 1.24vw, 20px);
-    }
-    footer {
-      bottom: 8%;
-      font-size: clamp(15px, 1.4vw, 22px);
-    }
-    @media (max-height: 430px) {
-      header {
-        top: 0;
-      }
-      aside {
-        top: 12%;
-      }
-      footer {
-        bottom: 9%;
-      }
-      span {
-        font-size: 13px;
-        bottom: 2%;
-      }
-    }
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    body{margin:0;background:#100e15;color:#f2e4ce;overflow:hidden;font:16px system-ui,sans-serif;user-select:none}
+    canvas{position:fixed;inset:0;width:100%;height:100%;z-index:-1;image-rendering:pixelated}
+    body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse,transparent 55%,#130b0766);z-index:-1}
+    main{position:fixed;inset:0;background:linear-gradient(90deg,#17120ef5 0%,#17120ed9 36%,#17120e24 82%);padding:10vh 7vw;overflow:auto;line-height:1.55}
+    main p{max-width:550px;margin:1em 0;font-size:clamp(13px,1.25vw,17px)}
+    h1{font:normal clamp(42px,6.7vw,110px)/.96 Georgia,serif;max-width:680px;margin:.28em 0}
+    small{font:600 12px system-ui;color:#d3b18b;letter-spacing:.12em}
+    button{font:700 14px system-ui;color:#1c1610;background:#e4bd83;border:1px solid #f3d6a5;padding:13px 30px;cursor:pointer;border-radius:2px}
+    button:disabled{opacity:.6}
+    #settings{font-size:12px;margin:16px 0;display:flex;flex-wrap:wrap;gap:14px}
+    input{width:80px;accent-color:#e4bd83}
+    select{background:#281e18;color:#f2e4ce;border:1px solid #76604e}
+    header{position:fixed;top:4%;left:4%;white-space:pre-line;min-width:220px;background:#16130feb;border-left:2px solid #b89565;padding:12px 16px;font:14px/1.6 system-ui;color:#fff3df}
+    aside{position:fixed;top:58%;left:50%;transform:translateX(-50%);max-width:min(88vw,480px);width:max-content;white-space:pre-line;text-align:center;background:#181512ea;padding:8px 13px;font:600 clamp(12px,1.35vw,16px)/1.45 system-ui;color:#f7e7ca;border-radius:3px;box-shadow:0 2px 12px #0005}
+    footer{position:fixed;bottom:4.5%;left:50%;transform:translateX(-50%);width:max-content;max-width:min(82vw,680px);background:#171410f2;border-left:2px solid #b28b59;padding:10px 17px;color:#fff3df;font:clamp(14px,1.65vw,20px)/1.4 Georgia,serif;text-align:left}
+    footer::before{content:attr(data-speaker);display:block;font:700 10px/1.5 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#e1ae75;margin-bottom:3px}
+    #cue{position:fixed;top:6%;left:50%;transform:translateX(-50%);font:600 12px system-ui;color:#e8c69b;text-shadow:0 2px 5px #000;background:#14120ed9;padding:7px 10px;border-radius:3px}
+    aside:empty,footer:empty,#cue:empty{display:none}
+    #reload{position:fixed;right:3%;bottom:12%;font:600 14px/1.45 system-ui;white-space:pre-line;background:#16130ff0;border-left:2px solid #b89565;padding:8px 12px;max-width:180px;color:#fff3df}
+    #reload:empty{display:none}
+    #ammo{position:fixed;bottom:4%;right:3%;font:600 14px monospace;text-shadow:0 2px 3px #000;background:#16130fb3;border-radius:2px;padding:5px 8px}
+    i{position:fixed;top:50%;left:50%;margin:-2px;width:4px;height:4px;background:#f4e5ce;box-shadow:0 0 3px #000;border-radius:50%}
+    @media(max-width:600px){main{padding:5vh 6vw}header{font-size:12px;min-width:180px}aside{top:55%;max-width:84vw}footer{bottom:3%;max-width:84vw;padding:8px 12px}#ammo{bottom:auto;top:3%;font-size:12px}#reload{bottom:auto;top:11%;font-size:12px}}
+    @media(max-height:430px){main{padding:4vh 6vw}main p{margin:.5em 0}#settings{margin:8px 0}footer{bottom:3%}aside{top:52%}}
   </style>
   <body>
     <header hidden></header>
-    <aside></aside>
-    <footer></footer>
-    <span></span><i></i>
+    <aside aria-label="Interacción"></aside>
+    <footer data-speaker="" aria-label="Diálogo"></footer>
+    <output id="cue" aria-label="Indicio sonoro"></output>
+    <output id="reload" aria-label="Recarga"></output>
+    <span id="ammo"></span><i></i>
     <main>
-      <small>TRES DÍAS　 /　 UNA CASA</small>
+      <small>TRES DÍAS PARA SOBREVIVIR</small>
       <h1>La última milpa</h1>
-      <p>
-        Quedaron cinco mazorcas. El resto se secó.<br />Tienes seis horas de
-        luz. Cada labor cuesta tiempo.<br />El pozo está al fondo. En casa
-        puedes ocultar maíz bajo la cama o colgar latas en la salida trasera.
-      </p>
-      <p>
-        WASD · Caminar　 Ratón · Mirar　 E · Usar de cerca　 N · Anochecer en
-        casa　 Tab · Provisiones<br />
-        Ctrl · Agacharse　 Shift · Correr　 Clic derecho · Apuntar<br />Clic ·
-        Disparar　 R · Tambor　 → ↓ ↑ · Cargar　 F · Quinqué
-      </p>
+      <p>Quedan cinco mazorcas. Hay hambre en el pueblo. Nadie sabe cuándo volverán los hombres del camino.</p>
+      <p><b>WASD</b> Caminar · <b>E</b> Usar · <b>Tab</b> Provisiones · <b>N</b> Anochecer en casa<br>
+        <b>Q</b> Arma · <b>Clic derecho</b> Apuntar · <b>Clic</b> Disparar<br>
+        <b>R</b> Recargar/cerrar · <b>→ ↓ ↑</b> Cargar · <b>F</b> Quinqué<br>
+        <b>Ctrl</b> Agacharse · <b>Shift</b> Correr · <b>Esc</b> Pausa</p>
       <div id="settings">
         <label
           >Volumen

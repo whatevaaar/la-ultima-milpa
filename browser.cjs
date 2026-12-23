@@ -31,8 +31,7 @@ async function smoke() {
       .click({ timeout: 20000 });
     await page.waitForFunction(
       () =>
-        document.pointerLockElement &&
-        document.querySelector("aside").textContent.includes("Sal al patio"),
+        document.pointerLockElement && document.querySelector("main").hidden,
     );
     async function walkUntil(key, text) {
       await page.keyboard.down(key);
@@ -51,21 +50,13 @@ async function smoke() {
     await walkUntil("s", "Hacer tortillas");
     await page.keyboard.press("e");
     await page.getByText(/Ya comiste hoy/).waitFor();
-    for (let day = 1; day <= 3; day++) {
-      await page.keyboard.press("n");
-      console.log(await page.locator("body").innerText());
-      if (day < 3) {
-        await page.getByText("E · Amanecer", { exact: true }).waitFor();
-        await page.keyboard.press("e");
-      }
-    }
-    await page
-      .getByText("E · Entregar maíz", { exact: true })
-      .waitFor({ timeout: 90000 });
+    await page.keyboard.press("n");
+    await page.locator("footer[data-speaker=\"Hombre del patio\"]").waitFor();
     await page.screenshot({ path: "raid.jpg" });
+    // A remote E or N is no longer a safe way to bypass an encounter.
     await page.keyboard.press("e");
-
-    await page.getByText("El camino", { exact: true }).waitFor();
+    await page.keyboard.press("n");
+    assert.equal(await page.locator("main").evaluate(n=>n.hidden),true);
     assert.deepEqual(errors, []);
     await page.route("**/juego.js", (route) => route.abort());
     await page.reload();

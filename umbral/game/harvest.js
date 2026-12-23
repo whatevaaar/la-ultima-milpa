@@ -7,6 +7,7 @@ export const hours = {
   draw: 2,
   hide: 2,
   alarm: 2,
+  bar: 2,
 };
 export function season(seed = 0) {
   return {
@@ -31,6 +32,21 @@ export function season(seed = 0) {
     night: "",
     reply: "",
     fatigue: 0,
+    encounters: [],
+    meals: 0,
+    violence: 0,
+    shots: 0,
+    lostGrain: 0,
+    abandoned: false,
+    wounded: false,
+    declined: [],
+    lies: [],
+    killedKin: false,
+    ammoGift: false,
+    barricade: false,
+    boards: 1,
+    barricadeBroken: false,
+    photoTaken: false,
   };
 }
 export function reason(s, a) {
@@ -42,6 +58,7 @@ export function reason(s, a) {
   if (a === "give" && s.gifts.includes(s.day))
     return neighbors[s.day - 1] + " ya recibió su parte";
   if (a === "hide" && s.cache) return "Hay una mazorca oculta bajo la cama";
+  if(a==="bar" && !s.boards)return "No quedan tablas";
   if (a === "alarm" && s.alarm) return "Las latas ya cuelgan de la puerta";
   if (s.light < hours[a]) return "Falta luz · Vuelve a casa y pulsa N";
   if (["plant", "eat", "give", "hide"].includes(a) && !s.grain)
@@ -52,7 +69,7 @@ export function reason(s, a) {
 }
 export function nightOffer(s) {
   if (s.reply) return "";
-  if (s.night === "water")
+  if (s.night === "water" && !s.killedKin)
     return s.water ? "Dar un jarro de agua" : "No queda agua";
   if (s.night === "watch") return "Hacer guardia · mañana pierdes 2 h";
   return "";
@@ -62,10 +79,10 @@ function respond(s) {
   if (s.night === "water") {
     if (!s.water) return false;
     s.water--;
-    s.reply = "JACINTA — Si vienen, los entretengo en la cuesta.";
+    s.reply = "Gracias. No le digas al niño cómo está la cosa.";
   } else {
     s.fatigue = 2;
-    s.reply = "TOMÁS — Anda a descansar. Ya tendí las latas por ti.";
+    s.reply = "Ya puse las latas atrás. Si suenan, me despiertas.";
     s.alarm = true;
   }
   s.answered.push(s.night);
@@ -86,6 +103,14 @@ export function act(s, a) {
     return true;
   }
   if (s.phase !== "day") return false;
+  if(a==="decline" && !s.gifts.includes(s.day) && !s.declined.includes(s.day)){
+    s.declined.push(s.day);
+    if(s.grain)s.lies.push(s.day);
+    return true;
+  }
+  if(a==="photo" && !s.photoTaken){s.photoTaken=true;return true;}
+  if(a==="unbar" && s.barricade){s.barricade=false;s.boards++;return true;}
+  if(a==="claim" && s.ammoGift){s.ammoGift=false;return true;}
   if (a === "recover" && s.cache) {
     s.grain++;
     s.cache--;
@@ -93,12 +118,8 @@ export function act(s, a) {
   }
   if (a === "sleep") {
     if (!s.ate) s.hunger++;
-    s.phase = s.hunger === 3 ? "lost" : s.day === 3 ? "raid" : "night";
-    if (s.phase === "night") {
-      const event = (s.day + s.order) % 2 ? "water" : "watch";
-      const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
-      s.night = paid ? "quiet" : event;
-    }
+    s.phase = s.hunger === 3 ? "lost" : "raid";
+    s.raidLoss = null;
     return true;
   }
   if (!Object.hasOwn(hours, a) || reason(s, a)) return false;
@@ -113,6 +134,7 @@ export function act(s, a) {
     s.water += n;
   }
   if (a === "alarm") s.alarm = true;
+  if(a==="bar"){s.barricade=true;s.boards--;}
   if (a === "hide") {
     s.grain--;
     s.cache++;
@@ -120,6 +142,7 @@ export function act(s, a) {
   if (a === "give") {
     s.grain--;
     s.gifts.push(s.day);
+    if(s.day===2)s.ammoGift=true;
   }
   if (a === "plant") {
     s.grain--;
@@ -131,9 +154,27 @@ export function act(s, a) {
     s.grain--;
     s.water--;
     s.ate = true;
+    s.meals++;
   }
   return true;
 }
+// All three evenings have a playable confrontation. Only a resolved
+// confrontation allows the next morning, and only the third can end the run.
+export function resolveEncounter(s, outcome) {
+  if (s.phase !== "raid") return false;
+  s.encounters.push(outcome);
+  if (outcome === "fight") s.violence++;
+  if (s.day === 3) {
+    s.phase = "finished";
+    return true;
+  }
+  s.phase = "night";
+  const event = (s.day + s.order) % 2 ? "water" : "watch";
+  const paid = event === "water" ? s.gifts.includes(1) : s.alarm;
+  s.night = s.day===1 && s.killedKin ? "water" : paid ? "quiet" : event;
+  return true;
+}
+
 export function record(s) {
   const lines = [];
   if (s.seeds)
@@ -153,28 +194,35 @@ export function record(s) {
   if (s.ignored.includes("water"))
     lines.push("Jacinta volvió con el jarro vacío.");
   if (s.answered.includes("watch")) lines.push("Tomás guardó contigo la casa.");
+  if(s.photoTaken)lines.push("Guardaste la fotografía familiar.");
+  if(s.barricadeBroken)lines.push("La puerta quedó sin tablas.");
+  if(s.abandoned)lines.push("Dejaste la casa y lo que habías sembrado.");
+  if(s.lostGrain)lines.push("Perdiste "+s.lostGrain+" mazorca(s) en los encuentros.");
   if (s.raidLoss === "field") lines.push("Al alba faltaba otra mazorca en la milpa.");
+  else if (s.raidLoss === "grain") lines.push("Se llevaron una mazorca de tus provisiones.");
   else if (s.raidLoss === "empty") lines.push("Revolvieron el patio, pero no encontraron grano en pie.");
   return lines.join(" ");
 }
-export function settle(s) {
-  if (s.phase !== "raid") return "";
-  if (s.gifts.includes(3))
-    return "Luz salió al camino. «Ya pagaron», dijo. Y le creyeron.";
-  if (s.grain) {
-    s.grain--;
-    return "Le diste una mazorca. La guardó bajo la camisa.";
-  }
-  if (s.field) {
-    s.field--;
-    return "Cortó una de las que dejaste en pie.";
-  }
-  if (s.seeds) {
-    s.seeds--;
-    s.planted.pop();
-    return "Desenterró la semilla con la punta de la bota.";
-  }
-  return "";
+export function tribute(s){
+  return (s.day===3 && s.violence>0) || (s.day===1 && s.lies.includes(1)) ? 2 : 1;
+}
+export function tributeOptions(s){
+  const cost=tribute(s), choices=[];
+  if(s.day===3 && s.gifts.includes(3) && !s.lies.includes(3))choices.push("luz");
+  if(s.grain>=cost)choices.push("grain");
+  if(s.field>=cost)choices.push("field");
+  return choices;
+}
+export function settle(s,choice=tributeOptions(s)[0]){
+  if(s.phase!=="raid" || !tributeOptions(s).includes(choice))return "";
+  if(choice==="luz")return "Luz les dijo que ya habías pagado. Te dejaron en paz.";
+  const count=tribute(s);
+  s[choice]-=count;
+  s.lostGrain+=count;
+  return count===1 ? "Se llevó una mazorca." : "Se llevaron dos mazorcas.";
+}
+export function remaining(s){
+  return s.grain+s.field+s.cache+s.seeds;
 }
 
 // A family can retreat safely without keeping everything it leaves outside.
@@ -183,9 +231,14 @@ export function abandonProperty(s) {
   if (s.phase !== "raid" || s.raidLoss !== null) return;
   if (s.field > 0) {
     s.field--;
+    s.lostGrain++;
     s.raidLoss = "field";
+  } else if (s.grain) {
+    s.grain--;
+    s.lostGrain++;
+    s.raidLoss = "grain";
   } else s.raidLoss = "empty";
 }
 export function jacintaWarned(s) {
-  return s.gifts.includes(1) || s.answered.includes("water");
+  return !s.killedKin && !s.lies.includes(1) && (s.gifts.includes(1) || s.answered.includes("water"));
 }

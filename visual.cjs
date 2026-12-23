@@ -21,7 +21,22 @@ async function run() {
  let now=performance.now()
  function tick(n=1){while(n-->0)frame(now+=33)}
  function press(code,n){window.onkeydown({code});tick(n);window.onkeyup({code})}
+ function bargain(){
+ press('KeyW',34)
+ for(let i=0;i<350 && app.state.phase==='raid';i++){
+ const a=app.actors.find(a=>!a.dead)
+ app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);tick()
+ if(document.querySelector('aside').textContent.includes('Entregar'))press('KeyE')
+ }
+ }
+ function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
+ if(step==='primer-encuentro'){
+ press('KeyN');tick(185)
+ }
+ if(step==='barricada'){
+ app.pos.set(0,1.58,1.2);app.player.yaw=0;press('KeyE');app.pos.set(0,1.58,2.7);tick()
+ }
  if(step==='jacinta'){
  press('KeyW',49);app.player.yaw=Math.PI/2;app.player.pitch=-.15
  }
@@ -38,10 +53,10 @@ async function run() {
  if(step==='fachada'){app.player.yaw=Math.PI;app.player.pitch=.04}
  if(step==='guardia'){
  app.player.yaw=0
- press('KeyS',51);press('KeyE');press('KeyN');press('KeyW',27);app.player.pitch=-.18;tick(14)
+ press('KeyS',51);press('KeyE');nightFixture();press('KeyW',27);app.player.pitch=-.18;tick(14)
  }
  if(step==='luz'){
- press('KeyE');press('KeyE');press('KeyN');press('KeyE')
+ press('KeyE');press('KeyN');nightFixture();press('KeyE')
  press('KeyW',49);app.player.yaw=Math.PI/2;press('KeyW',10)
  app.player.yaw=Math.atan2(app.pos.x+2.8,app.pos.z+2.5);app.player.pitch=-.22;tick(24)
  }
@@ -50,6 +65,11 @@ async function run() {
  press('KeyS',43);press('KeyN');tick(150)
  }
  if(step==='paso'){tick(14)}
+ if(step==='trato'){
+ press('KeyW',34)
+ for(let i=0;i<180;i++){const a=app.actors[0];app.player.yaw=Math.atan2(app.pos.x-a.x,app.pos.z-a.z);tick();if(document.querySelector('aside').textContent.includes('Negarse'))break}
+ }
+
  if(step==='tambor'){press('KeyR',14);press('ArrowRight',5);press('ArrowDown',5)}
  if(step==='siembra-humeda'){
  app.player.yaw=0;app.player.pitch=-.065;tick();
@@ -62,14 +82,14 @@ async function run() {
  app.pos.set(-.45,1.58,2.47);press('KeyE');
  app.player.yaw=Math.atan2(app.pos.x+2.46,app.pos.z-2.47);app.player.pitch=-.32
  }
- if(step==='noche-sin-agua'){press('KeyN');app.pos.set(0,1.58,.8);app.player.pitch=-.12}
+ if(step==='noche-sin-agua'){nightFixture();app.pos.set(0,1.58,.8);app.player.pitch=-.12}
  if(step==='siembra-seca'){
  press('KeyN');app.pos.set(1.75,1.58,-3.15);
  app.player.yaw=Math.atan2(app.pos.x-2.3,app.pos.z+2.42);app.player.pitch=-.69
  }
  tick()
  draw(world,camera)
- return {carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
+ return {activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
  }
  `,
     },
@@ -80,7 +100,7 @@ async function run() {
   });
   const browser = await chromium.launch({
     executablePath: process.env.CHROME,
-    args: ["--enable-unsafe-swiftshader", "--disable-dev-shm-usage"],
+    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader", "--disable-dev-shm-usage"],
   });
   try {
     const page = await browser.newPage({
@@ -111,6 +131,28 @@ async function run() {
     await page.getByText("ENTRAR", { exact: true }).click();
     await page.waitForFunction(() => document.pointerLockElement !== null && document.querySelector("main").hidden);
     fs.mkdirSync("frames", { recursive: true });
+    async function fresh(seed){
+      await page.goto("http://localhost/?seed="+seed,{waitUntil:"commit",timeout:70000});
+      await page.waitForFunction(()=>typeof window.capture==="function",null,{timeout:70000});
+      await page.getByText("ENTRAR",{exact:true}).click();
+      await page.waitForFunction(()=>document.pointerLockElement!==null && document.querySelector("main").hidden);
+    }
+    async function newScene(name){
+      const status=await page.evaluate(n=>window.capture(n),name);
+      if(name==="barricada"){
+        assert.ok(status.bar);
+        assert.match(await page.locator("aside").innerText(),/Quitar las tablas/);
+      }else{
+        assert.equal(status.phase,"raid");
+        assert.equal(status.activeActors,1);
+        assert.equal(status.actor,"Hermano");
+      }
+      assert.deepEqual(failures,[]);
+      await page.screenshot({path:"frames/"+name+".png",timeout:90000});
+    }
+    if(["barricada","primer-encuentro"].includes(process.env.FRAME)){
+      await newScene(process.env.FRAME);return;
+    }
     for (const name of [
       "casa",
       "jacinta",
@@ -122,6 +164,7 @@ async function run() {
       "luz",
       "noche",
       "paso",
+      "trato",
       "tambor",
     ]) {
       const status = await page.evaluate((n) => window.capture(n), name);
@@ -130,27 +173,29 @@ async function run() {
         status.phase,
         name === "guardia"
           ? "night"
-          : ["noche", "paso", "tambor"].includes(name)
+          : ["noche", "paso", "trato", "tambor"].includes(name)
             ? "raid"
             : "day",
       );
       if (name === "casa") assert.ok(Math.abs(status.angle) < 0.2);
       if (name === "jacinta")
-        assert.match(await page.locator("footer").innerText(), /JACINTA/);
+        assert.equal(await page.locator("footer").getAttribute("data-speaker"),"Jacinta");
       if (name === "ofrenda") assert.ok(status.carry);
       if (name === "entrega") assert.ok(status.gift);
-      if (name === "luz") assert.match(await page.locator("footer").innerText(), /LUZ/);
+      if (name === "luz") assert.equal(await page.locator("footer").getAttribute("data-speaker"),"Luz");
       if (name === "pozo")
         assert.match(await page.locator("aside").innerText(), /Sacar/);
       if (name === "guardia")
         assert.match(await page.locator("aside").innerText(), /guardia/);
       assert.equal(status.field, ["casa", "jacinta"].includes(name) ? 5 : 3);
       assert.deepEqual(failures, []);
-      if (name === "tambor") assert.ok(status.round);
-      await page.screenshot({
+      if (name === "tambor"){assert.ok(status.round);assert.match(await page.locator("#reload").innerText(),/Cargar/);}
+      if(name==="trato") assert.match(await page.locator("aside").innerText(),/Negarse/);
+      if(!process.env.FRAME || process.env.FRAME===name) await page.screenshot({
         timeout: 90000,
         path: "frames/" + name + ".png",
       });
+      if(process.env.FRAME===name)return;
     }
     await page.goto("http://localhost/?seed=2", {waitUntil: "commit", timeout: 70000});
     await page.waitForFunction(() => typeof window.capture === "function", null, {timeout: 70000});
@@ -170,6 +215,10 @@ async function run() {
       await page.screenshot({timeout: 90000, path: "frames/" + name + ".png"});
     }
 
+    await fresh(1);
+    await newScene("primer-encuentro");
+    await fresh(1);
+    await newScene("barricada");
   } finally {
     await browser.close();
   }

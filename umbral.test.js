@@ -38,8 +38,8 @@ test("El muro cancela la amenaza y obliga a apuntar otra vez", () => {
     assert.notEqual(advanceAttackCue(c, 0.8, visible, 1), "fire");
   assert.equal(advanceAttackCue(c, 0.3, true, 1), "fire");
 });
-import { season, act, settle } from "./umbral/game/harvest.js";
-test("Cinco mazorcas, tres días y una sola redada", () => {
+import { season, act, settle, resolveEncounter, tributeOptions, remaining } from "./umbral/game/harvest.js";
+test("Cinco mazorcas y tres encuentros con una reserva que no se duplica", () => {
   const s = season();
   for (let i = 0; i < 3; i++) assert.ok(act(s, "pick"));
   for (let d = 1; d <= 3; d++) {
@@ -54,7 +54,7 @@ test("Cinco mazorcas, tres días y una sola redada", () => {
     if (d === 1) assert.ok(act(s, "plant"));
     if (d === 3) assert.ok(act(s, "give"));
     assert.ok(act(s, "sleep"));
-    if (d < 3) assert.ok(act(s, "wake"));
+    if (d < 3) { assert.ok(resolveEncounter(s,"fight")); assert.ok(act(s, "wake")); }
   }
   assert.equal(s.phase, "raid");
   assert.equal(s.grain, 0);
@@ -64,11 +64,11 @@ test("Cinco mazorcas, tres días y una sola redada", () => {
 test("Sin comer se pierde y no hay cosecha instantánea", () => {
   const s = season();
   for (const a of ["pick", "plant", "sleep", "wake", "sleep", "wake", "sleep"])
-    act(s, a);
+    { act(s, a); if(s.phase==="raid")resolveEncounter(s,"fight"); }
   assert.equal(s.phase, "lost");
   assert.equal(s.field, 4);
 });
-import { patrol, advance, offer } from "./umbral/game/raid.js";
+import { patrol, advance, offer, encounterPlan } from "./umbral/game/raid.js";
 test("El mismo camino se reproduce y hay entradas por ambas puertas", () => {
   const counts = new Set();
   for (let i = 0; i < 40; i++) {
@@ -102,13 +102,13 @@ test("En la oscuridad el ruido despierta la búsqueda pero no autoriza un tiro a
   assert.ok(a.alert);
   assert.equal(advance(a, 0.05, seen), "windup");
 });
-test("Las manos vacías nunca ofrecen maíz y la semilla tiene un coste explícito", () => {
-  const s = { ...season(), phase: "raid", field: 0 };
-  assert.equal(offer(s), "Mostrar las manos vacías");
-  s.seeds = 1;
-  assert.match(offer(s), /semilla/);
-  assert.match(settle(s), /semilla/);
-  assert.equal(s.seeds, 0);
+test("No hay pago gratis con manos vacías o una semilla enterrada",()=>{
+  const s={...season(),phase:"raid",field:0,seeds:1,planted:[1]};
+  assert.match(offer(s),/Negarse/);
+  assert.deepEqual(tributeOptions(s),[]);
+  assert.equal(settle(s),"");
+  assert.equal(s.seeds,1);
+  assert.equal(remaining(s),1);
 });
 import { blocked } from "./umbral/game/raid.js";
 test("El dintel deja pasar, el baúl detiene incluso de pie", () => {
@@ -191,6 +191,7 @@ test("Ni el agua ni la luz se cobran cuando falla una labor", () => {
   assert.equal(act(s, "draw"), false);
   assert.deepEqual(s, before);
   act(s, "sleep");
+  resolveEncounter(s,"fight");
   act(s, "wake");
   assert.equal(act(s, "eat"), false);
   assert.equal(s.light, 6);
@@ -206,6 +207,7 @@ test("Ni el agua ni la luz se cobran cuando falla una labor", () => {
 test("Los favores previos pueden dejar la noche en silencio", () => {
   const s = season(2);
   for (const a of ["pick", "give", "sleep"]) assert.ok(act(s, a));
+  resolveEncounter(s,"fight");
   assert.equal(s.night, "quiet");
   assert.equal(act(s, "answer"), false);
   act(s, "wake");
@@ -235,6 +237,8 @@ test("La misma semilla separa sembrar de compartir: no regala agua ni grano", ()
   assert.ok(act(favor, "give"));
   assert.ok(act(garden, "sleep"));
   assert.ok(act(favor, "sleep"));
+  resolveEncounter(garden,"fight");
+  resolveEncounter(favor,"fight");
   assert.equal(garden.night, "water");
   assert.equal(garden.water, 0);
   assert.equal(act(garden, "answer"), false);
@@ -264,4 +268,39 @@ test("Huir no preserva la cosecha expuesta, pero tampoco duplica pérdidas ni to
   abandonProperty(bare);
   assert.equal(bare.raidLoss, "empty");
   assert.equal(bare.field, 0);
+});
+
+test("No se puede adelantar el amanecer ni terminar con un encuentro temprano",()=>{
+  const s=season(5);
+  for(let day=1;day<=2;day++){
+    assert.ok(act(s,"sleep"));
+    assert.equal(s.phase,"raid");
+    assert.equal(act(s,"wake"),false);
+    assert.equal(act(s,"sleep"),false);
+    assert.ok(resolveEncounter(s,"hide"));
+    assert.equal(s.phase,"night");
+    assert.equal(resolveEncounter(s,"trade"),false);
+    assert.ok(act(s,"wake"));
+  }
+  assert.ok(act(s,"sleep"));
+  assert.equal(s.phase,"lost");
+  assert.deepEqual(s.encounters,["hide","hide"]);
+});
+
+test("La violencia anterior sube el tributo y las fuentes no se mezclan",()=>{
+ const s={...season(),day:3,phase:"raid",violence:1,grain:1,field:2};
+ assert.deepEqual(tributeOptions(s),["field"]);
+ assert.equal(settle(s,"grain"),"");
+ assert.equal(s.grain,1);
+ assert.ok(settle(s,"field"));
+ assert.equal(s.field,0);
+ assert.equal(s.lostGrain,2);
+});
+
+test("El mismo origen produce distinta presión por la conducta y no por azar opaco",()=>{
+ const s={...season(1),day:2,encounters:["trade"]};
+ assert.equal(encounterPlan(s,1).count,1);
+ assert.equal(encounterPlan({...s,encounters:["hide"]},1).count,2);
+ assert.equal(encounterPlan({...s,shots:1},1).count,2);
+ assert.deepEqual(encounterPlan(s,1),encounterPlan(s,1));
 });
