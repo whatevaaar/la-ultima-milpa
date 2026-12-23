@@ -1,6 +1,6 @@
 # La última milpa
 
-Tres días en primera persona. Cinco mazorcas, tres vecinos y una redada. Usa E de cerca para recoger, cocinar, sembrar o compartir. N cierra el día en casa.
+Tres días en primera persona. Cinco mazorcas, tres vecinos y tres encuentros. Usa E de cerca para recoger, cocinar, sembrar o compartir. N cierra el día en casa.
 Los controles proceden de SEIS (bb87878).
 
 Con Node 22 ejecuta `npm ci` y `npm run dev`. Abre http://127.0.0.1:5173/.
@@ -15,7 +15,7 @@ El recorrido inicial depende de la semilla. La luz, el ruido y la cobertura camb
 Ctrl agacha, Shift corre, el botón derecho apunta o cierra el tambor abierto.
 Durante la redada puedes huir por la salida trasera hasta la acequia. Esc permite ajustar sonido, sensibilidad y resolución.
 
-La prueba de navegador recorre los tres días con la semilla 5 y guarda day.jpg y raid.jpg para inspección.
+La prueba de navegador recorre el inicio y el primer encuentro y guarda day.jpg y raid.jpg. Las rutas completas se ejecutan con el simulador de entradas.
 Los tests de simulación comprueban rutas, interrupción de puntería y opciones sin maíz.
 
 ## El rastro
@@ -27,8 +27,8 @@ La luz direccional proyecta sombras. El quinqué afecta a la detección dentro d
 ## Regresión de escenas
 
 - `npm test` ejecuta la simulación de las rutas completas con cámara, geometría, eventos de entrada e intersecciones de Three.js. Sustituye el navegador, los píxeles y el audio.
-- `browser.cjs` comprueba la compilación publicada localmente, desde la captura del puntero hasta el desenlace y un fallo de carga.
-- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar once momentos con semilla 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
+- `browser.cjs` comprueba la compilación publicada localmente, desde la captura del puntero hasta el primer encuentro y un fallo de carga.
+- `CHROME=/ruta/a/chrome node visual.cjs` usa Playwright y WebGL2 para dibujar escenas de las semillas 1, 2 y 5. El controlador sólo existe durante las pruebas. Las capturas se guardan en el artefacto capturas de Actions para revisión visual. Los tests validan los estados de juego, sin comparación exacta de píxeles entre máquinas.
 
 ## El agua y la noche
 
@@ -42,7 +42,7 @@ La puerta azul enmarca la última cosecha. Reservar el ámbar saturado para el g
 
 La geometría decorativa de valley.js comparte instancias por material. El relieve es visual y conserva un piso de colisión plano. La casa, el pozo y los muebles mantienen sus colisiones originales. Los detalles usan una secuencia de azar independiente de los encuentros.
 
-Durante el día y las visitas, mantener Tab para consultar las provisiones. Tras cada labor el resumen vuelve a aparecer tres segundos. Revisar la fachada desde el pozo en la captura fachada.png y comprobar que la puerta siga visible al anochecer.
+En cualquier encuentro, mantener Tab para consultar las provisiones. El resumen sólo aparece al mantener Tab. Revisar la fachada desde el pozo en la captura fachada.png y comprobar que la puerta siga visible al anochecer.
 
 ## Jacinta
 
@@ -75,3 +75,29 @@ consume el agua y provoca una visita de Jacinta que no se puede atender;
 compartir y comer deja agua y una noche silenciosa. En semilla 5, huir
 conserva la vida pero modifica el terreno. El controlador visual captura
 también la siembra húmeda, la jarra vacía, la visita y el surco seco.
+
+## Reconstrucción · siete fases
+
+Cada jornada termina con un encuentro jugable, desde el primer día. N en casa
+inicia el siguiente encuentro o, si ya se resolvió, el amanecer. A los 90 segundos
+de actividad diurna el encuentro se inicia aunque sigas afuera.
+
+- Q saca o guarda el arma. Encañonar a un visitante durante un instante lo vuelve
+  hostil, disparar antes del anochecer precipita la confrontación. Dos cartuchos
+  cargados y dos de reserva; Tomás puede dejar otros dos para recoger en el baúl.
+- Al acercarte y mirar a un visitante, E ofrece tu maíz, G el de pie, V rechaza
+  la petición. No hay pago gratuito con semillas enterradas. Una muerte en
+  encuentros anteriores encarece el tributo del tercero; Luz puede mediar.
+- V también permite decir que no tienes maíz a un vecino. Mentir cuando llevas
+  grano modifica sus decisiones. Matar al hermano de Jacinta altera su visita.
+- Las tablas de la puerta bloquean el paso y cuestan dos horas; pueden romperse.
+  La fotografía familiar se puede guardar. Los impactos dejan marcas.
+- El texto de conversación, las acciones y los indicios sonoros son elementos
+  independientes. El inventario y los cartuchos permanecen ocultos salvo consulta,
+  manipulación del arma o unos segundos tras usarla.
+
+La regresión de rutas reproduce una partida con tres pagos, una con dos pagos y
+ocultación, otra con combate y mediación, y la diferencia de presión tras matar
+al primer visitante. Las rutas sin disparar son posibles, pero el estado final
+varía. Se conserva la semilla y la escasez. No se añaden esperas para alargar
+artificialmente la partida.

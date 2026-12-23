@@ -68,7 +68,7 @@ test("Sin comer se pierde y no hay cosecha instantánea", () => {
   assert.equal(s.phase, "lost");
   assert.equal(s.field, 4);
 });
-import { patrol, advance, offer } from "./umbral/game/raid.js";
+import { patrol, advance, offer, encounterPlan } from "./umbral/game/raid.js";
 test("El mismo camino se reproduce y hay entradas por ambas puertas", () => {
   const counts = new Set();
   for (let i = 0; i < 40; i++) {
@@ -295,4 +295,12 @@ test("La violencia anterior sube el tributo y las fuentes no se mezclan",()=>{
  assert.ok(settle(s,"field"));
  assert.equal(s.field,0);
  assert.equal(s.lostGrain,2);
+});
+
+test("El mismo origen produce distinta presión por la conducta y no por azar opaco",()=>{
+ const s={...season(1),day:2,encounters:["trade"]};
+ assert.equal(encounterPlan(s,1).count,1);
+ assert.equal(encounterPlan({...s,encounters:["hide"]},1).count,2);
+ assert.equal(encounterPlan({...s,shots:1},1).count,2);
+ assert.deepEqual(encounterPlan(s,1),encounterPlan(s,1));
 });

@@ -46,7 +46,7 @@ import {
 } from "./game/reload.js";
 import { applyLookDelta, movementSpeed } from "./game/controls.js";
 import { breathingSway } from "./game/feel.js";
-import { blocked, patrol, advance, offer, randomStream } from "./game/raid.js";
+import { blocked, patrol, advance, offer, randomStream, encounterPlan } from "./game/raid.js";
 import { landscape } from "./audio.js";
 import { furnish, batchHouse } from "./home.js";
 import { T } from "./config/constants.js";
@@ -308,11 +308,12 @@ export function createGame(window, backend, effects) {
   const plots = property.plots;
   const jacinta = makeJacinta(world);
   const carry = carryMaize(camera);
-  const actors = patrol(seed);
+  const actors = patrol(seed,2);
   const neighbors3D = [null, null, figure(world,"Tomas"), figure(world,"Luz")];
   let guest;
-  for (const [i, a] of actors.entries())
-    Object.assign(a, figure(world,i ? "Acequia" : "Camino"));
+  const cast=[["Hermano","Vigía"],["Cobrador","Vigía"],["Camino","Acequia"]]
+    .map(names=>names.map(name=>{const model=figure(world,name);model.body.visible=false;return model;}));
+  for(const [i,a] of actors.entries())Object.assign(a,cast[0][i]);
   const keys = new Set(),
     player = { yaw: 0, pitch: -0.065 },
     pos = camera.position,
@@ -370,10 +371,12 @@ export function createGame(window, backend, effects) {
     encounterDay = state.day;
     Object.assign(visit,{called:false,fired:false,threatened:false,quiet:0,grace:0});
     finalDelay=0; contact=false; callUntil=-1; aimThreat=0; drawn=true;
-    const route=patrol(seed);
+    const plan=encounterPlan(state,seed);visit.maxGrace=plan.grace;
+    const route=patrol(plan.routeSeed,2);
     for(const [i,a] of actors.entries()){
-      Object.assign(a,route[i],{collapse:0,aim:0,seen:null,watchDoor:false,fallSide:1,stagger:0,wounded:false});
-      a.dead = state.day===1 && i>0;
+      a.body.visible=false;
+      Object.assign(a,route[i],cast[state.day-1][i],{collapse:0,aim:0,seen:null,watchDoor:false,fallSide:1,stagger:0,wounded:false});
+      a.dead = i>=plan.count;
       a.absent = a.dead;
     }
   }
@@ -707,6 +710,7 @@ export function createGame(window, backend, effects) {
       syncScene();
     }
     if(state.phase!=="raid")return;
+    state.shots++;
     aim();
     visit.fired = true;
     ammoUntil=time+2;
@@ -850,7 +854,7 @@ export function createGame(window, backend, effects) {
     for (const a of actors) {
       a.glow.intensity *= Math.exp(-dt * 22);
       if (a.dead) {
-        pose(a, dt, 0);
+        if(!a.absent)pose(a, dt, 0);
         continue;
       }
       if(state.barricade && Math.abs(a.x)<1.4 && a.z<-.3 && a.z> -1.5){

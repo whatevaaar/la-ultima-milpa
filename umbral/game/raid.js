@@ -16,7 +16,7 @@ export function offer(s){
   labels.push("V · Negarse");
   return labels.join("    ");
 }
-export function patrol(seed) {
+export function patrol(seed,count) {
   const random = randomStream(seed);
   const side = random() < 0.5 ? -1 : 1;
   const routes = [
@@ -40,7 +40,7 @@ export function patrol(seed) {
       [0, -2],
     ],
   ];
-  return routes.slice(0, random() < 0.5 ? 1 : 2).map((route, i) => ({
+  return routes.slice(0, count ?? (random() < 0.5 ? 1 : 2)).map((route, i) => ({
     route,
     index: 1,
     trail: [],
@@ -57,6 +57,14 @@ export function patrol(seed) {
     dead: false,
     alert: 0,
   }));
+}
+// The same seed remains reproducible, but the player's history changes who
+// comes back and how much time they will give you.
+export function encounterPlan(s,seed){
+  const aggressive=s.violence>0 || s.shots>0 || s.encounters.includes("hide");
+  const count=s.day===1?1:s.day===2?(aggressive||seed%3===0?2:1):(aggressive?2:patrol(seed).length);
+  const routeSeed=s.day===2?(seed^0x9247):seed;
+  return {count,routeSeed,grace:s.day===1?9:s.day===2?8:7};
 }
 // Only a visible target can be fired on. A sound keeps the search active.
 export function advance(a, dt, { visible, heard, hostile, lit, hold }) {

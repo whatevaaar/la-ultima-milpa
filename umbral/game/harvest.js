@@ -35,6 +35,7 @@ export function season(seed = 0) {
     encounters: [],
     meals: 0,
     violence: 0,
+    shots: 0,
     lostGrain: 0,
     abandoned: false,
     wounded: false,

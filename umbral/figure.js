@@ -5,6 +5,9 @@ const ink=0x241921, brass=0xdca352, leather=0x643824, cream=0xe2bc83;
 const profiles={
   Tomas:[0x36606b,0x453735,0xb86842,0xd9a557,1.01],
   Luz:[0x537360,0x364154,0xc07949,0,0.94],
+  Hermano:[0x80624b,0x4c3931,0xb76843,0xc19b67,.98],
+  Cobrador:[0x394b43,0x3b3931,0x9a533c,0x4f392c,1.06],
+  Vigía:[0x76665a,0x433c37,0xc47a55,0x735339,1.01],
   Camino:[0x422f38,0x302830,0xb56540,0x382129,1.03],
   Acequia:[0x866240,0x43372b,0x955333,0x77502e,.98],
 };
@@ -60,7 +63,7 @@ export function figure(world,name){
       for(let i=0;i<12;i++)bead(ink,-.144+.012*(i%2),.046-i*.039,Math.min(.156,i*.03),.034,.046,.029);
       bead(0xb02f20,-.132,-.38,.16,.054,.025,.025);
     }else{
-      const r=tomas?.356:name==="Camino"?.31:.235;
+      const r=tomas?.356:name==="Camino"?.31:name==="Hermano"?.33:.235;
       loft(hat,[[.103,.12,.13],[.112,r,r*.88],[.126,r,r*.88],[.13,.159,.154],[.22,.122,.129],[.25,.083,.08],[.229,0,0]],24);
       loft(ink,[[.136,.162,.157],[.17,.151,.146]],24);
     }

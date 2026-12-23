@@ -48,22 +48,23 @@ async function session(seed = 1) {
   const game = createGame(win, backend, { layer() {}, update() {} });
   await game.ready;
   querySelector("button").onclick();
-  let now = performance.now();
+  let now = performance.now(), ticks=0, commands=0;
   function tick(n = 1) {
+    ticks+=n;
     for (let i = 0; i < n; i++) frame((now += 33));
   }
   function press(code, n = 1) {
-    win.onkeydown({ code });
+    commands++;win.onkeydown({ code });
     tick(n);
     win.onkeyup({ code });
   }
   function shoot() {
-    win.onmousedown({ button: 0 });
+    commands++;win.onmousedown({ button: 0 });
     tick();
   }
   const title = () => querySelector("h1").textContent;
   tick();
-  return { ...game, tick, press, shoot, title, win, querySelector };
+  return { ...game, tick, press, shoot, title, win, querySelector, metrics:()=>({simulationSeconds:Math.round(ticks*.033*10)/10,commands}) };
 }
 // Targeted third-evening fixture for combat and art regressions. Full routes
 // below drive all three evenings using public input handlers instead.
@@ -144,7 +145,7 @@ for (const seed of [1, 5])
     assert.notEqual(a.limbs[0].knee.rotation.x,a.limbs[1].knee.rotation.x);
     assert.equal(g.gun.loaded, 1);
     assert.equal(g.visit.fired, true);
-    if (b) {
+    if (b && !b.absent) {
       assert.ok(!b.dead);
       assert.equal(g.title(), "");
       g.press("KeyE");
@@ -436,7 +437,7 @@ test("Tomás y Luz reciben la mazorca en sus manos y se retiran antes de la reda
   assert.equal(g.state.phase,"raid");
   for(const name of ["Tomas","Luz","Jacinta","Mano de trabajo","Cartuchos de Tomás"])
     assert.equal(g.world.getObjectByName(name).visible,false);
-  assert.ok(g.actors.every(a=>a.body.visible && a.weapon.visible));
+  assert.ok(g.actors.filter(a=>!a.absent).every(a=>a.body.visible && a.weapon.visible));
 });
 
 test("La mano de trabajo se retira al entregar la última mazorca",async()=>{
@@ -641,4 +642,97 @@ test("La fotografía se guarda una sola vez sin alterar el inventario de comida"
   assert.ok(!g.photo.visible);
   assert.equal(g.state.grain,0);
   assert.equal(g.state.light,6);
+});
+
+function aimedFight(g){
+  let rounds=0;
+  for(let n=0;n<900 && g.state.phase==="raid" && !g.title();n++){
+    g.tick();
+    const a=g.actors.find(a=>!a.dead && a.z<0 && a.z>-4);
+    if(!a)continue;
+    if(g.gun.fireTimer>0)continue;
+    if(!g.gun.loaded){
+      g.press("KeyR",14);
+      for(const key of ["ArrowRight","ArrowDown","ArrowUp"])g.press(key,7);
+      g.press("KeyR",12);
+      continue;
+    }
+    g.player.yaw=Math.atan2(g.pos.x-a.x,g.pos.z-a.z);
+    g.player.pitch=Math.atan2(1.16-g.pos.y,Math.hypot(g.pos.x-a.x,g.pos.z-a.z));
+    g.shoot();rounds++;
+    // After first target, the second approaches rear; avoid spending on a wall.
+    if(rounds>4)break;
+  }
+}
+test("Tres jornadas pacíficas: comer dos veces, pagar tres veces, perder la cosecha",async()=>{
+  const g=await session(1);
+  g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
+  g.press("KeyS",37);g.press("KeyE");
+  for(let day=1;day<=3;day++){
+    g.press("KeyN");bargain(g);
+    if(day===3)break;
+    assert.equal(g.state.phase,"night");
+    g.press("KeyN");
+    if(day===1){g.press("KeyW",10);g.press("KeyE");}
+  }
+  assert.deepEqual(g.state.encounters,["trade","trade","trade"]);
+  assert.equal(g.state.meals,2);
+  assert.equal(g.state.shots,0);
+  assert.equal(g.title(),"La tierra vacía");
+  assert.equal(g.state.field+g.state.grain+g.state.cache+g.state.seeds,0);
+  console.log("PLAYTEST trade-only",g.metrics(),g.title());
+});
+test("Mismo mundo: matar al primer visitante cambia el segundo encuentro",async()=>{
+ const peaceful=await session(1),violent=await session(1);
+ for(const g of [peaceful,violent]){
+   g.press("KeyW",48);for(let i=0;i<3;i++)g.press("KeyE");
+   g.press("KeyS",37);g.press("KeyE");g.press("KeyN");
+ }
+ bargain(peaceful);
+ aimedFight(violent);
+ assert.equal(violent.state.phase,"night");
+ assert.ok(violent.state.killedKin);
+ for(const g of [peaceful,violent]){g.press("KeyN");g.press("KeyN");}
+ assert.equal(peaceful.actors.filter(a=>!a.dead).length,1);
+ assert.equal(violent.actors.filter(a=>!a.dead).length,2);
+ assert.equal(violent.actors[0].body.name,"Cobrador");
+ assert.equal(peaceful.state.grain,1);
+ assert.equal(violent.state.grain,2);
+ assert.equal(violent.gun.loaded,1);
+});
+test("Una ruta sin disparos conserva la semilla de mañana ocultando una reserva",async()=>{
+ const g=await session(1);
+ g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
+ g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
+ g.press("KeyN");
+ g.press("KeyW",48);g.press("KeyE");
+ g.press("KeyS",37);g.press("KeyE");g.press("KeyN");bargain(g);
+ g.press("KeyN");
+ g.press("KeyA",5);g.press("KeyE"); // bed
+ assert.equal(g.state.cache,1);
+ g.press("KeyN");g.press("KeyF");g.press("KeyW",5);g.press("KeyA",20);
+ g.press("ControlLeft",1300);
+ assert.equal(g.title(),"Pasaron de largo");
+ assert.equal(g.state.shots,0);
+ assert.equal(g.state.cache,1);
+ assert.deepEqual(g.state.encounters,["trade","trade","hide"]);
+ console.log("PLAYTEST stealth",g.metrics(),g.title());
+});
+test("Una ruta mixta puede salvar la casa por la mediación de Luz",async()=>{
+ const g=await session(1);
+ g.press("KeyW",48);for(let i=0;i<4;i++)g.press("KeyE");
+ g.press("KeyS",37);g.press("KeyE");g.press("KeyN");aimedFight(g);
+ assert.equal(g.state.phase,"night");
+ g.press("KeyN");g.press("KeyW",10);g.press("KeyE");
+ g.press("KeyN");bargain(g);
+ assert.equal(g.state.phase,"night");
+ g.press("KeyN");
+ g.press("KeyW",49);g.player.yaw=Math.PI/2;g.press("KeyE");
+ assert.ok(g.state.gifts.includes(3));
+ g.player.yaw=0;g.press("KeyS",49);g.press("KeyN");bargain(g);
+ assert.equal(g.title(),"El camino");
+ assert.deepEqual(g.state.encounters,["fight","trade","trade"]);
+ assert.equal(g.state.shots,1);
+ assert.equal(g.state.field,1);
+ console.log("PLAYTEST mixed",g.metrics(),g.title());
 });

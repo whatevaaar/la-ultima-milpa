@@ -112,7 +112,7 @@ export function conversation(raid, actors, dt, warned, detected, player) {
     actors.some((a) => !a.dead && ((a.z >= -3.9 && a.z < 0 && Math.abs(a.x) < 2) || (player && Math.hypot(a.x-player.x,a.z-player.z)<2.5)))
   ) {
     raid.called = true;
-    raid.grace = warned ? 12 : 7;
+    raid.grace = warned ? 12 : raid.maxGrace ?? 7;
   }
   if (raid.called) raid.grace = Math.max(0, raid.grace - dt);
   const hostile = raid.fired || raid.threatened || (raid.called && raid.grace === 0);

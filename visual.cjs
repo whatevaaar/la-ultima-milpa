@@ -31,6 +31,9 @@ async function run() {
  }
  function nightFixture(){app.state.grain++;press('KeyN');bargain()}
  window.capture=async step=>{
+ if(step==='primer-encuentro'){
+ press('KeyN');tick(185)
+ }
  if(step==='barricada'){
  app.pos.set(0,1.58,1.2);app.player.yaw=0;press('KeyE');app.pos.set(0,1.58,2.7);tick()
  }
@@ -86,7 +89,7 @@ async function run() {
  }
  tick()
  draw(world,camera)
- return {bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
+ return {activeActors:app.actors.filter(a=>!a.dead).length,actor:app.actors[0].body.name,bar:app.state.barricade,carry:world.getObjectByName("Mano de trabajo").visible,gift:world.getObjectByName("Mazorca recibida").visible,phase:app.state.phase,field:app.state.field,round:app.cartridge.visible,angle:app.player.pitch,water:app.state.water,night:app.state.night,wet:app.plots[0].getObjectByName("Tierra húmeda").visible,dry:app.plots[0].getObjectByName("Tierra seca").visible,seeds:app.state.seeds,pos:[app.pos.x,app.pos.z]}
  }
  `,
     },
@@ -128,9 +131,27 @@ async function run() {
     await page.getByText("ENTRAR", { exact: true }).click();
     await page.waitForFunction(() => document.pointerLockElement !== null && document.querySelector("main").hidden);
     fs.mkdirSync("frames", { recursive: true });
-    if(process.env.FRAME==="barricada"){
-      const status=await page.evaluate(()=>window.capture("barricada"));
-      assert.ok(status.bar);await page.screenshot({path:"frames/barricada.png",timeout:90000});return;
+    async function fresh(seed){
+      await page.goto("http://localhost/?seed="+seed,{waitUntil:"commit",timeout:70000});
+      await page.waitForFunction(()=>typeof window.capture==="function",null,{timeout:70000});
+      await page.getByText("ENTRAR",{exact:true}).click();
+      await page.waitForFunction(()=>document.pointerLockElement!==null && document.querySelector("main").hidden);
+    }
+    async function newScene(name){
+      const status=await page.evaluate(n=>window.capture(n),name);
+      if(name==="barricada"){
+        assert.ok(status.bar);
+        assert.match(await page.locator("aside").innerText(),/Quitar las tablas/);
+      }else{
+        assert.equal(status.phase,"raid");
+        assert.equal(status.activeActors,1);
+        assert.equal(status.actor,"Hermano");
+      }
+      assert.deepEqual(failures,[]);
+      await page.screenshot({path:"frames/"+name+".png",timeout:90000});
+    }
+    if(["barricada","primer-encuentro"].includes(process.env.FRAME)){
+      await newScene(process.env.FRAME);return;
     }
     for (const name of [
       "casa",
@@ -194,6 +215,10 @@ async function run() {
       await page.screenshot({timeout: 90000, path: "frames/" + name + ".png"});
     }
 
+    await fresh(1);
+    await newScene("primer-encuentro");
+    await fresh(1);
+    await newScene("barricada");
   } finally {
     await browser.close();
   }
