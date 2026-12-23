@@ -5,7 +5,11 @@ async function smoke() {
   const origin = process.env.TEST_ORIGIN || "http://127.0.0.1:5173";
   const browser = await chromium.launch({
     executablePath: process.env.CHROME,
-    args: ["--enable-unsafe-swiftshader","--use-angle=swiftshader","--disable-dev-shm-usage"],
+    args: [
+      "--enable-unsafe-swiftshader",
+      "--use-angle=swiftshader",
+      "--disable-dev-shm-usage",
+    ],
   });
   try {
     const page = await browser.newPage({
@@ -32,13 +36,13 @@ async function smoke() {
     );
     async function walkUntil(key, text) {
       await page.keyboard.down(key);
-      console.log("walk",text)
+      console.log("walk", text);
       await page.waitForFunction(
         (t) => document.querySelector("aside").textContent.includes(t),
         text,
       );
       await page.keyboard.up(key);
-      console.log("arrived",text)
+      console.log("arrived", text);
     }
     await page.screenshot({ path: "day.jpg" });
     await walkUntil("w", "Cortar");

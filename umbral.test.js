@@ -123,3 +123,57 @@ test("El dintel deja pasar, el baúl detiene incluso de pie", () => {
     );
   }
 });
+import {
+  path,
+  passage,
+  sees,
+  remember,
+  conversation,
+  chooseCover,
+} from "./umbral/game/search.js";
+test("Busca por el hueco y conserva el último lugar conocido", () => {
+  const boxes = [
+    { min: { x: -2, y: 0, z: -0.2 }, max: { x: 2, y: 2, z: 0.2 } },
+  ];
+  const start = [0, -2],
+    goal = [0, 2];
+  assert.equal(passage(boxes, start, goal), false);
+  const route = path(boxes, start, goal, [
+    [-3, -1],
+    [-3, 1],
+  ]);
+  assert.deepEqual(route, [[-3, -1], [-3, 1], goal]);
+  const a = patrol(1)[0];
+  const noise = [0, -1];
+  remember(a, noise, [], "search");
+  noise[0] = 4;
+  assert.deepEqual(a.last, [0, -1]);
+  assert.deepEqual(
+    chooseCover(a, [], (p) => p[0] !== 0 || p[1] !== -6),
+    [0, -6],
+  );
+});
+test("La oscuridad y el muro cambian la detección", () => {
+  const a = { x: 0, z: 0, yaw: 0 },
+    p = { x: 0, y: 1.58, z: 3 };
+  assert.ok(sees(a, p, true, false, false));
+  p.y = 0.88;
+  assert.equal(sees(a, p, true, false, false), false);
+  assert.ok(sees(a, p, true, true, false));
+  assert.equal(sees(a, p, false, true, true), false);
+  assert.equal(sees(a, { ...p, z: -4 }, true, true, false), false);
+});
+test("La oferta depende de la llegada y disparar la cancela", () => {
+  const a = patrol(1),
+    s = { fired: false, quiet: 0 };
+  assert.ok(!conversation(s, a, 20, false, false).canTrade);
+  a[0].x = 1;
+  a[0].z = -3;
+  assert.ok(conversation(s, a, 0.05, true, false).canTrade);
+  assert.equal(conversation(s, a, 8, true, false).hostile, false);
+  s.fired = true;
+  assert.equal(conversation(s, a, 0.05, true, false).canTrade, false);
+  assert.ok(!conversation(s, a, 16, true, false).hidden);
+  assert.ok(!conversation(s, a, 1, true, true).hidden);
+  assert.ok(conversation(s, a, 18, true, false).hidden);
+});

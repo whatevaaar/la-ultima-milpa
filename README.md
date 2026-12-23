@@ -17,3 +17,9 @@ Durante la redada puedes huir por la salida trasera hasta la acequia. Esc permit
 
 La prueba de navegador recorre los tres días con la semilla 5 y guarda day.jpg y raid.jpg para inspección.
 Los tests de simulación comprueban rutas, interrupción de puntería y opciones sin maíz.
+
+## El rastro
+
+Al llegar la redada, escucha los pasos. La petición llega al acercarse el primer visitante. Si disparas se interrumpe el trato. Si te ven buscarán tu última posición conocida. Correr, abrir el tambor o disparar puede revelar el lugar desde donde salió el sonido. Si te pierden el tiempo suficiente, abandonan la búsqueda.
+
+La luz direccional proyecta sombras. El quinqué afecta a la detección dentro de la casa. Una pared corta la línea de visión aun si el visitante ya levantó el arma. El disparo de un visitante ilumina su posición y puede hacer que busque cobertura.

@@ -40,6 +40,10 @@ export function patrol(seed) {
   return routes.slice(0, random() < 0.5 ? 1 : 2).map((route, i) => ({
     route,
     index: 1,
+    trail: [],
+    mode: "patrol",
+    inspect: 0,
+    yaw: Math.atan2(route[1][0] - route[0][0], route[1][1] - route[0][1]),
     x: route[0][0],
     z: route[0][1],
     direction: 1,
@@ -61,7 +65,7 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
   const signal = advanceAttackCue(
     a.cue,
     dt,
-    visible && hostile && !a.cooldown,
+    visible && hostile && !a.cooldown && a.mode !== "cover",
     lit ? 1.65 : 2.45,
   );
   if (signal === "fire") {
@@ -69,7 +73,12 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
     return signal;
   }
   if (a.cue.active) return signal;
-  const [x, z] = a.route[a.index],
+  if (a.inspect > 0) {
+    a.inspect -= dt;
+    a.yaw += dt * 2.2;
+    return "listen";
+  }
+  const [x, z] = a.trail[0] ?? a.route[a.index],
     distance = Math.hypot(x - a.x, z - a.z);
   const stride = Math.min(distance, dt * (a.alert ? 1.65 : 1.02));
   if (distance > 0.03) {
@@ -77,6 +86,14 @@ export function advance(a, dt, { visible, heard, hostile, lit }) {
     a.z += ((z - a.z) * stride) / distance;
     a.step += stride;
   } else {
+    if (a.trail.length) {
+      a.trail.shift();
+      if (!a.trail.length) {
+        a.inspect = a.mode === "cover" ? 0.65 : 1.7;
+        a.mode = "patrol";
+      }
+      return "listen";
+    }
     if (a.index === a.route.length - 1 || a.index === 0) a.direction *= -1;
     a.index += a.direction;
   }
